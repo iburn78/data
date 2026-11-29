@@ -72,6 +72,13 @@ function createEditor(card, sectionName) {
             return;
         }
 
+        const segmentControlInputs = row.querySelectorAll(".segment-control-checkbox");
+        if (segmentControlInputs.length) {
+            values[key] = [...segmentControlInputs]
+                .map(input => input.checked);
+            return;
+        }
+
         const booleanInput = row.querySelector(".qualitative-checkbox");
         if (booleanInput) {
             values[key] = booleanInput.checked;
@@ -177,6 +184,23 @@ function renderEditor(card, values) {
                 shortcut.textContent = " (s)";
                 valueDiv.appendChild(shortcut);
             }
+        }
+
+        if (key === "create_segments" && Array.isArray(value)) {
+            const controls = document.createElement("div");
+            controls.className = "edit-segment-controls";
+            value.forEach((checked, index) => {
+                const option = document.createElement("label");
+                option.textContent = `${String.fromCharCode(65 + index)} `;
+                const checkbox = document.createElement("input");
+                checkbox.type = "checkbox";
+                checkbox.className = "edit-segment-control";
+                checkbox.dataset.segmentIndex = String(index);
+                checkbox.checked = Boolean(checked);
+                option.appendChild(checkbox);
+                controls.appendChild(option);
+            });
+            valueDiv.appendChild(controls);
         }
 
         /*
@@ -321,6 +345,12 @@ function collectEditValues(card) {
                         ".edit-reviewed"
                     ).checked;
 
+                return;
+            }
+
+            if (key === "create_segments") {
+                values[key] = [...row.querySelectorAll(".edit-segment-control")]
+                    .map(input => input.checked);
                 return;
             }
 

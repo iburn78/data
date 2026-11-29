@@ -175,7 +175,7 @@ document.querySelectorAll("[data-classification-dialog]").forEach(dialog => {
         reassignButton.disabled = true;
         autoButton.disabled = true;
         message.textContent = action === "auto" ? "Automatically classifying…" : "Checking classification…";
-        const hideProgress = window.showPythonProgress("Updating classification and related models…");
+        const hideProgress = window.showPythonProgress("Updating classification and affected components…");
         try {
             const passwordResponse = await fetch("/api/check-password", {
                 method: "POST",

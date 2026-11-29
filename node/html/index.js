@@ -316,9 +316,18 @@ async function showListPlot(section) {
             points,
             category_colors: colors,
             per_bound: perBound,
+            opmargin_bound: opmarginBound,
             plot_style: plotStyle,
         } = payload;
         if (loadId !== listPlotLoadId || plotPanel.hidden) return;
+
+        const maxObservedMargin = Math.max(
+            0,
+            ...points.map(point => Number(point.opmargin_ltm)).filter(Number.isFinite),
+        );
+        const initialMarginMax = maxObservedMargin > 0
+            ? Math.min(opmarginBound, maxObservedMargin * 1.05)
+            : opmarginBound;
 
         const traces = ["A", "B", "C", "D"].map(category => {
             const categoryPoints = points.filter(point => point.category === category);
@@ -370,6 +379,7 @@ async function showListPlot(section) {
             margin: { t: 12, r: 8, b: 55, l: 65 },
             xaxis: {
                 title: { text: "X: Operating margin (LTM)", standoff: 14 },
+                range: [0, initialMarginMax],
                 tickformat: ".0%",
                 automargin: true,
             },
