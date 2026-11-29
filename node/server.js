@@ -55,6 +55,19 @@ const config =
 
 const ROOT = path.join(__dirname, "..");
 
+// Profile and segment PNGs are generated in the sibling financials project.
+// Serve only named PNG files from that directory for report HTML.
+const QP_PLOTS_ROOT = path.resolve(__dirname, "../../financials/collect/plots");
+app.get("/plots/:filename", (req, res, next) => {
+    const { filename } = req.params;
+    if (!/^[A-Za-z0-9_-]+\.png$/.test(filename)) {
+        return res.sendStatus(400);
+    }
+    res.sendFile(filename, { root: QP_PLOTS_ROOT }, error => {
+        if (error) next(error);
+    });
+});
+
 app.use(express.static(ROOT));
 
 // Serve Plotly's browser bundle from the same Python environment used by the API.
