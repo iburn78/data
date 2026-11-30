@@ -177,14 +177,24 @@ async function showQPMarketPlot() {
         const points = data.points || [];
         const amountThreshold = data.amount_threshold;
         const volatilityThreshold = data.volatility_threshold;
-        const axisRange = (values, threshold) => {
-            const low = Math.min(-threshold, ...values);
-            const high = Math.max(threshold, ...values);
-            const padding = (high - low || threshold * 2) * 0.06;
-            return [low - padding, high + padding];
+        const axisRange = (values, minimum, maximum) => {
+            if (!values.length) return [minimum, maximum];
+
+            const dataMinimum = Math.min(...values);
+            const dataMaximum = Math.max(...values);
+            const visibleMinimum = Math.max(dataMinimum, minimum);
+            const visibleMaximum = Math.min(dataMaximum, maximum);
+            if (visibleMinimum > visibleMaximum) return [minimum, maximum];
+
+            const dataSpan = visibleMaximum - visibleMinimum;
+            const padding = Math.max(dataSpan * 0.06, (maximum - minimum) * 0.01);
+            return [
+                Math.max(minimum, visibleMinimum - padding),
+                Math.min(maximum, visibleMaximum + padding),
+            ];
         };
-        const xRange = axisRange(points.map(point => point.volatility), volatilityThreshold);
-        const yRange = axisRange(points.map(point => point.amount), amountThreshold);
+        const xRange = axisRange(points.map(point => point.volatility), -50, 100);
+        const yRange = axisRange(points.map(point => point.amount), -70, 150);
         const maxAbsAlpha = Math.max(...points.map(point => Math.abs(point.alpha)), 0);
         const sizeRef = maxAbsAlpha > 0 ? (2 * maxAbsAlpha) / (30 ** 2) : 1;
 
