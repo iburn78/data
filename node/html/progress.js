@@ -2,6 +2,69 @@
     let activeOperations = 0;
     let status;
 
+    window.requestEditToken = async (label = "Enter the info-section password to continue:", ownerDocument = document) => {
+        const dialog = ownerDocument.createElement("dialog");
+        dialog.className = "deletion-password-dialog";
+        const form = ownerDocument.createElement("form");
+        const prompt = ownerDocument.createElement("label");
+        const input = ownerDocument.createElement("input");
+        const actions = ownerDocument.createElement("div");
+        const cancel = ownerDocument.createElement("button");
+        const submit = ownerDocument.createElement("button");
+
+        prompt.textContent = label;
+        input.type = "password";
+        input.autocomplete = "current-password";
+        input.required = true;
+        actions.className = "deletion-password-actions";
+        cancel.type = "button";
+        cancel.textContent = "Cancel";
+        submit.type = "submit";
+        submit.textContent = "Continue";
+        actions.append(cancel, submit);
+        form.append(prompt, input, actions);
+        dialog.appendChild(form);
+        ownerDocument.body.appendChild(dialog);
+
+        const password = await new Promise(resolve => {
+            let completed = false;
+            const finish = value => {
+                if (completed) return;
+                completed = true;
+                dialog.close();
+                dialog.remove();
+                resolve(value);
+            };
+            form.addEventListener("submit", event => {
+                event.preventDefault();
+                finish(input.value);
+            });
+            cancel.addEventListener("click", () => finish(null));
+            dialog.addEventListener("cancel", event => {
+                event.preventDefault();
+                finish(null);
+            });
+            dialog.showModal();
+            input.focus();
+        });
+        if (password === null) return null;
+
+        const response = await fetch("/api/check-password", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ password }),
+        });
+        if (!response.ok) {
+            const responseText = await response.text();
+            let message = responseText;
+            try {
+                message = JSON.parse(responseText).error || responseText;
+            } catch { /* Plain-text server error. */ }
+            throw new Error(message || "Incorrect password.");
+        }
+        return (await response.json()).token;
+    };
+
     function getStatus() {
         if (status) return status;
 

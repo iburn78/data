@@ -523,6 +523,17 @@ async function deleteLlmResearch(button, dialog, mirrorDialog = dialog) {
     if (!dialog || !buttonWindow.confirm("Delete this saved LLM Research Markdown file?")) {
         return;
     }
+    let token;
+    try {
+        token = await window.requestEditToken(
+            "Enter the info-section password to delete LLM research:",
+            button.ownerDocument
+        );
+    } catch (error) {
+        buttonWindow.alert(error.message || "Password check failed.");
+        return;
+    }
+    if (!token) return;
 
     const sourceWindow = dialog.ownerDocument.defaultView;
     const htmlPath = decodeURIComponent(sourceWindow.location.pathname.replace(/^\//, ""));
@@ -535,6 +546,7 @@ async function deleteLlmResearch(button, dialog, mirrorDialog = dialog) {
             body: JSON.stringify({
                 objectType: dialog.dataset.objectType,
                 objectId: dialog.dataset.objectId,
+                token,
                 htmlPath,
                 kind: "llm_research",
                 progressId: hideProgress.progressId,
@@ -1167,6 +1179,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
     document.querySelectorAll(".news-update-button").forEach(button => {
         button.addEventListener("click", async () => {
+            let token;
+            try {
+                token = await window.requestEditToken("Enter the info-section password to update news:");
+            } catch (error) {
+                alert(error.message || "Password check failed.");
+                return;
+            }
+            if (!token) return;
+
             const hideProgress = window.showPythonProgress("Collecting and summarizing news…");
             button.disabled = true;
             try {
@@ -1176,6 +1197,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     body: JSON.stringify({
                         objectType: button.dataset.objectType || objectType,
                         objectId: button.dataset.objectId || objectId,
+                        token,
                         progressId: hideProgress.progressId,
                     }),
                 });
@@ -1195,6 +1217,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
     document.querySelectorAll(".news-delete-button").forEach(button => {
         button.addEventListener("click", async () => {
+            let token;
+            try {
+                token = await window.requestEditToken("Enter the info-section password to delete this news article:");
+            } catch (error) {
+                alert(error.message || "Password check failed.");
+                return;
+            }
+            if (!token) return;
+
             const row = button.closest(".news-row");
             const hideProgress = window.showPythonProgress("Deleting news article…");
             button.disabled = true;
@@ -1205,6 +1236,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     body: JSON.stringify({
                         objectType: row.dataset.objectType,
                         objectId: row.dataset.objectId,
+                        token,
                         markdownName: row.dataset.newsFile,
                         markdownPath: row.dataset.newsPath,
                         htmlPath: decodeURIComponent(location.pathname.slice(1)),

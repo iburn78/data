@@ -1146,12 +1146,25 @@ async function showMainSearch(queryOverride = null) {
 
 async function getPublicCompanyProfile(query) {
     const list = document.getElementById("file-list");
+    let token;
+    try {
+        token = await window.requestEditToken("Enter the info-section password to create a profile:");
+    } catch (error) {
+        list.replaceChildren();
+        const message = document.createElement("div");
+        message.className = "search-message";
+        message.textContent = error.message || "Password check failed.";
+        list.appendChild(message);
+        return;
+    }
+    if (!token) return;
+
     const hideProgress = window.showPythonProgress("Checking public company and creating profile…");
     try {
         const response = await fetch("/api/get-item", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ query, progressId: hideProgress.progressId }),
+            body: JSON.stringify({ query, token, progressId: hideProgress.progressId }),
         });
         const result = await response.json();
         if (!response.ok || !result.ok) {

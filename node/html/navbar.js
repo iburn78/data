@@ -14,9 +14,9 @@
 
     for (const [section, label, href] of [
         ["QP", "(Q)P", "/"],
-        ["profiles", "(P)rofiles", "/#profiles"],
-        ["components", "(C)omponents", "/#components"],
-        ["valuechains", "(V)aluechains", "/#valuechains"],
+        ["profiles", "(P)rofs", "/#profiles"],
+        ["components", "(C)omps", "/#components"],
+        ["valuechains", "(V)chains", "/#valuechains"],
     ]) {
         const link = document.createElement("a");
         link.className = "nav-link";

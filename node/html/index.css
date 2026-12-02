@@ -9,12 +9,12 @@ body {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    min-height: 35px;
+    min-height: 25px;
     width: 100%;
     box-sizing: border-box;
-    padding: 0 2px;
+    padding: 0 1px;
     background: #222;
-    font-size: 14px;
+    font-size: 15px;
 }
 
 .nav-link {

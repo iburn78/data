@@ -51,6 +51,15 @@ function requestDeletionPassword() {
 
 document.querySelectorAll(".model-instance-update-button").forEach(button => {
     button.addEventListener("click", async () => {
+        let token;
+        try {
+            token = await window.requestEditToken();
+        } catch (error) {
+            alert(error.message || "Password check failed.");
+            return;
+        }
+        if (!token) return;
+
         button.disabled = true;
         const originalText = button.textContent;
         const originalAriaLabel = button.getAttribute("aria-label");
@@ -66,6 +75,7 @@ document.querySelectorAll(".model-instance-update-button").forEach(button => {
                 body: JSON.stringify({
                     objectType: button.dataset.objectType,
                     objectId: button.dataset.objectId,
+                    token,
                     progressId: hideProgress.progressId,
                 }),
             });

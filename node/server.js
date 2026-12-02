@@ -2,6 +2,7 @@ const express = require("express");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const { isIP } = require("net");
 const { execFile } = require("child_process");
 const { runPython, getPythonProgress } = require("./python_runner");
 
@@ -33,6 +34,13 @@ function compareText(a, b) {
 app.use(express.json());
 const editTokens = new Map();
 const TOKEN_LIFETIME = 30 * 60 * 1000; // 30 minutes
+const configuredMaxPassCheck = Number.parseInt(process.env.MAX_PASS_CHECK || "20", 10);
+const MAX_PASS_CHECK = Number.isInteger(configuredMaxPassCheck) && configuredMaxPassCheck > 0
+    ? configuredMaxPassCheck
+    : 20;
+const PASS_CHECK_WINDOW_MS = 15 * 60 * 1000;
+const PASS_CHECK_LOCK_MS = 15 * 60 * 1000;
+const passwordAttempts = new Map();
 
 function consumeEditToken(token) {
     const expires = editTokens.get(token);
@@ -42,6 +50,45 @@ function consumeEditToken(token) {
     }
     editTokens.delete(token);
     return true;
+}
+
+function passwordClientKey(req) {
+    const cloudflareIp = req.get("cf-connecting-ip")?.trim();
+    if (cloudflareIp && isIP(cloudflareIp)) return cloudflareIp;
+    return req.socket.remoteAddress || "unknown";
+}
+
+function clearExpiredPasswordAttempts(now = Date.now()) {
+    for (const [key, state] of passwordAttempts) {
+        if (state.lockedUntil <= now && state.windowExpiresAt <= now) {
+            passwordAttempts.delete(key);
+        }
+    }
+    while (passwordAttempts.size > 10000) {
+        passwordAttempts.delete(passwordAttempts.keys().next().value);
+    }
+}
+
+function recordPasswordFailure(key, now = Date.now()) {
+    clearExpiredPasswordAttempts(now);
+    let state = passwordAttempts.get(key);
+    if (!state || state.windowExpiresAt <= now) {
+        state = { failures: 0, windowExpiresAt: now + PASS_CHECK_WINDOW_MS, lockedUntil: 0 };
+    }
+    state.failures += 1;
+    if (state.failures >= MAX_PASS_CHECK) {
+        state.lockedUntil = now + PASS_CHECK_LOCK_MS;
+    }
+    passwordAttempts.delete(key);
+    passwordAttempts.set(key, state);
+    clearExpiredPasswordAttempts(now);
+    return state;
+}
+
+function requireEditToken(req, res) {
+    if (consumeEditToken(req.body?.token)) return true;
+    res.status(401).json({ ok: false, error: "Enter the info-section password to continue." });
+    return false;
 }
 
 const CONFIG_PATH =
@@ -54,6 +101,7 @@ const config =
     );
 
 const ROOT = path.join(__dirname, "..");
+const BUILD_ROOT = path.join(ROOT, "build");
 
 // Profile and segment PNGs are generated in the sibling financials project.
 // Serve only named PNG files from that directory for report HTML.
@@ -68,7 +116,29 @@ app.get("/plots/:filename", (req, res, next) => {
     });
 });
 
-app.use(express.static(ROOT));
+app.get(["/", "/index.html"], (req, res) => {
+    res.sendFile(path.join(ROOT, "index.html"));
+});
+app.use("/node/html", express.static(path.join(__dirname, "html"), {
+    dotfiles: "deny",
+    index: false,
+}));
+app.use("/build", (req, res, next) => {
+    let requestedPath;
+    try {
+        requestedPath = decodeURIComponent(req.path);
+    } catch {
+        return res.sendStatus(400);
+    }
+    if (requestedPath.includes("\\") || requestedPath.split("/").some(part => part === "." || part === "..")) {
+        return res.sendStatus(404);
+    }
+    const isModelPage = /^\/(?:profiles|components|valuechains)\/[^/]+\.html$/.test(requestedPath);
+    const isModelImage = /^\/(?:profiles|components|valuechains)\/[^/]+\.png$/.test(requestedPath);
+    const isNewsArticle = /^\/news\/(?:profiles|components|valuechains)\/[^/]+\/[^/]+\.md$/.test(requestedPath);
+    if (!isModelPage && !isModelImage && !isNewsArticle) return res.sendStatus(404);
+    next();
+}, express.static(BUILD_ROOT, { dotfiles: "deny", index: false }));
 
 // Serve Plotly's browser bundle from the same Python environment used by the API.
 app.get("/plotly.min.js", (req, res) => {
@@ -186,18 +256,36 @@ app.get("/api/python-progress/:id", (req, res) => {
 });
 
 app.post("/api/check-password", (req, res) => {
+    const key = passwordClientKey(req);
+    const now = Date.now();
+    clearExpiredPasswordAttempts(now);
+    const attemptState = passwordAttempts.get(key);
+    if (attemptState?.lockedUntil > now) {
+        const retryAfter = Math.max(1, Math.ceil((attemptState.lockedUntil - now) / 1000));
+        return res.status(429).set("Retry-After", String(retryAfter)).json({
+            ok: false,
+            error: `Too many incorrect password attempts. Try again in ${Math.ceil(retryAfter / 60)} minutes.`,
+        });
+    }
 
-    const { password } = req.body;
+    const password = req.body?.password;
 
     if (
         typeof password !== "string" ||
         password !== config.edit_password
     ) {
-        return res
-            .status(401)
-            .send("Incorrect password.");
+        const state = recordPasswordFailure(key, now);
+        if (state.lockedUntil > now) {
+            const retryAfter = Math.max(1, Math.ceil((state.lockedUntil - now) / 1000));
+            return res.status(429).set("Retry-After", String(retryAfter)).json({
+                ok: false,
+                error: `Too many incorrect password attempts. Try again in ${Math.ceil(retryAfter / 60)} minutes.`,
+            });
+        }
+        return res.status(401).send("Incorrect password.");
     }
 
+    passwordAttempts.delete(key);
     const token = crypto.randomBytes(32).toString("hex");
 
     editTokens.set(token, Date.now() + TOKEN_LIFETIME);
@@ -209,12 +297,13 @@ app.post("/api/check-password", (req, res) => {
 });
 
 app.post("/api/update-instance", async (req, res) => {
-    const { objectType, objectId } = req.body;
+    const { objectType, objectId } = req.body || {};
     const allowedTypes = new Set(["Profile", "Segment", "Component", "ValueChain"]);
 
     if (!allowedTypes.has(objectType) || typeof objectId !== "string" || !objectId) {
         return res.status(400).json({ ok: false, error: "Invalid model type or identifier." });
     }
+    if (!requireEditToken(req, res)) return;
 
     const updateKey = JSON.stringify([objectType, objectId]);
     if (activeModelUpdates.has(updateKey)) {
@@ -325,11 +414,12 @@ app.post("/api/delete-instance", async (req, res) => {
 });
 
 app.post("/api/update-news", async (req, res) => {
-    const { objectType, objectId } = req.body;
+    const { objectType, objectId } = req.body || {};
     const allowedTypes = new Set(["Profile", "Segment", "Component", "ValueChain"]);
     if (!allowedTypes.has(objectType) || typeof objectId !== "string" || !objectId) {
         return res.status(400).json({ ok: false, error: "Invalid model type or identifier." });
     }
+    if (!requireEditToken(req, res)) return;
 
     try {
         const { code, result } = await runPythonRequest(
@@ -361,7 +451,7 @@ app.post("/api/delete-markdown", async (req, res) => {
         markdownPath,
         htmlPath,
         kind = "news_article",
-    } = req.body;
+    } = req.body || {};
     const allowedTypes = new Set(["Profile", "Segment", "Component", "ValueChain"]);
     if (!allowedTypes.has(objectType) || typeof objectId !== "string" || !objectId
         || !["news_article", "llm_research"].includes(kind)
@@ -369,6 +459,7 @@ app.post("/api/delete-markdown", async (req, res) => {
         || (kind === "news_article" && (typeof markdownName !== "string" || typeof markdownPath !== "string"))) {
         return res.status(400).json({ ok: false, error: "Invalid model or Markdown file." });
     }
+    if (!requireEditToken(req, res)) return;
 
     try {
         const { code, result } = await runPythonRequest(
@@ -446,6 +537,7 @@ app.post("/api/get-item", async (req, res) => {
     if (typeof query !== "string" || !query.trim()) {
         return res.status(400).json({ ok: false, error: "Enter a company name or code." });
     }
+    if (!requireEditToken(req, res)) return;
 
     try {
         const { code, result } = await runPythonRequest(
@@ -885,7 +977,7 @@ app.get("/api/valuechain/:name", (req, res) => {
 
 const PORT = process.env.PORT || 3000;
 
-const server = app.listen(PORT, "0.0.0.0", () => {
+const server = app.listen(PORT, "127.0.0.1", () => {
     console.log(`Server running on port ${PORT}`);
 });
 // const server = app.listen(3000, "127.0.0.1", () => {
