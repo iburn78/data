@@ -219,8 +219,8 @@ async function showQPMarketPlot() {
             showlegend: false,
         };
         const legendTraces = [
-            { name: "Positive α", color: "#111111" },
-            { name: "Negative α", color: "#d62728" },
+            { name: "+", color: "#111111" },
+            { name: "-", color: "#d62728" },
         ].map(item => ({
             type: "scatter", mode: "markers", name: item.name, x: [null], y: [null],
             marker: { color: item.color, size: 11, line: { color: "#fff", width: 0.7 } },
@@ -241,12 +241,11 @@ async function showQPMarketPlot() {
 
         const chart = document.getElementById("qp-market-plot-chart");
         await Plotly.newPlot(chart, [trace, ...legendTraces], {
-            title: { text: `${model === "ValueChain" ? "Value Chain" : model}s | Category ${category}`, x: 0.02, xanchor: "left", font: { size: 18 } },
             autosize: true,
-            margin: { l: 82, r: 28, t: 55, b: 72 },
+            margin: { l: 82, r: 28, t: 38, b: 72 },
             paper_bgcolor: "#fff",
             plot_bgcolor: "#fff",
-            legend: { title: { text: "Alpha (measure period, %)" }, orientation: "h", x: 1, xanchor: "right", y: 1.12, yanchor: "top" },
+            legend: { title: { text: "Alpha (measure period, %)" }, orientation: "h", x: 0, xanchor: "left", y: 1.05, yanchor: "top" },
             xaxis: { title: { text: "Volatility (measure_to_base(%))" }, range: xRange, zeroline: true, zerolinecolor: "#000000", gridcolor: "#e8ebef", automargin: true },
             yaxis: { title: { text: "Amount (measure_to_base(%))" }, range: yRange, zeroline: true, zerolinecolor: "#000000", gridcolor: "#e8ebef", automargin: true },
             shapes,
@@ -341,11 +340,13 @@ async function showListPlot(section) {
 
         const traces = ["A", "B", "C", "D"].map(category => {
             const categoryPoints = points.filter(point => point.category === category);
+            const initialVisibility = category === "D" ? "legendonly" : true;
             const markerTrace = {
                 type: "scatter",
                 mode: "markers",
                 name: category,
                 legendgroup: category,
+                visible: initialVisibility,
                 x: categoryPoints.map(point => point.opmargin_ltm),
                 y: categoryPoints.map(point => point.PER_ltm),
                 text: categoryPoints.map(point => point.label),
@@ -364,6 +365,7 @@ async function showListPlot(section) {
                     name: `${category} labels`,
                     legendgroup: category,
                     showlegend: false,
+                    visible: initialVisibility,
                     x: labelPoints.map(point => point.opmargin_ltm),
                     y: labelPoints.map(point => point.PER_ltm),
                     text: labelPoints.map(point => point.label),

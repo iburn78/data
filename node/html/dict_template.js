@@ -334,6 +334,9 @@ function renderRelations(content, title, items, path) {
     label.textContent = `${title}:`;
 
     row.appendChild(label);
+    const links = document.createElement("div");
+    links.className = "relation-items";
+    row.appendChild(links);
 
     items.forEach(item => {
         const name = typeof item === "string" ? item : item.name;
@@ -346,7 +349,7 @@ function renderRelations(content, title, items, path) {
             link.classList.add("current-segment");
         }
 
-        row.appendChild(link);
+        links.appendChild(link);
     });
 
     content.appendChild(row);
@@ -389,10 +392,14 @@ function renderSegmentRelations(data, content) {
         label.textContent = "Profile:";
         row.appendChild(label);
 
+        const links = document.createElement("div");
+        links.className = "relation-items";
+        row.appendChild(links);
+
         const link = document.createElement("a");
         link.href = `/build/profiles/${encodeURIComponent(data.profile.file)}.html`;
         link.textContent = data.profile.name;
-        row.appendChild(link);
+        links.appendChild(link);
         content.appendChild(row);
     }
 

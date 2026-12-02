@@ -49,31 +49,14 @@ function requestDeletionPassword() {
     });
 }
 
-document.querySelectorAll(".model-instance-update-button").forEach(updateButton => {
-    let actions = updateButton.closest(".model-instance-actions");
-    if (!actions) {
-        actions = document.createElement("span");
-        actions.className = "model-instance-actions";
-        updateButton.before(actions);
-        actions.append(updateButton);
-    }
-
-    if (!actions.querySelector(".model-instance-delete-button")) {
-        const deleteButton = document.createElement("button");
-        deleteButton.className = "model-instance-delete-button";
-        deleteButton.type = "button";
-        deleteButton.dataset.objectType = updateButton.dataset.objectType;
-        deleteButton.dataset.objectId = updateButton.dataset.objectId;
-        deleteButton.textContent = "Delete";
-        actions.insertBefore(deleteButton, updateButton);
-    }
-});
-
 document.querySelectorAll(".model-instance-update-button").forEach(button => {
     button.addEventListener("click", async () => {
         button.disabled = true;
         const originalText = button.textContent;
-        button.textContent = "Updating…";
+        const originalAriaLabel = button.getAttribute("aria-label");
+        button.classList.add("is-updating");
+        button.innerHTML = '<span class="update-spinner" aria-hidden="true"></span>';
+        button.setAttribute("aria-label", "Updating");
         const hideProgress = window.showPythonProgress("Updating item…");
 
         try {
@@ -95,6 +78,9 @@ document.querySelectorAll(".model-instance-update-button").forEach(button => {
             alert(error.message || "Model update failed.");
             button.disabled = false;
             button.textContent = originalText;
+            if (originalAriaLabel === null) button.removeAttribute("aria-label");
+            else button.setAttribute("aria-label", originalAriaLabel);
+            button.classList.remove("is-updating");
         } finally {
             hideProgress();
         }
@@ -137,28 +123,28 @@ function requestClassificationPassword() {
     });
 }
 
-document.querySelectorAll("[data-classification-dialog]").forEach(dialog => {
+document.querySelectorAll("[data-modify-dialog]").forEach(dialog => {
     const input = dialog.querySelector("[data-classification-code]");
     const message = dialog.querySelector("[data-classification-message]");
-    const openButton = document.querySelector("[data-classification-open]");
+    const openButton = document.querySelector("[data-modify-open]");
     const reassignButton = dialog.querySelector("[data-classification-reassign]");
     const autoButton = dialog.querySelector("[data-classification-auto]");
-    const cancelButton = dialog.querySelector("[data-classification-cancel]");
+    const closeButton = dialog.querySelector("[data-modify-close]");
 
     openButton?.addEventListener("click", () => {
-        message.textContent = "";
+        if (message) message.textContent = "";
         dialog.showModal();
-        input.focus();
-        input.select();
+        input?.focus();
+        input?.select();
     });
-    cancelButton?.addEventListener("click", () => dialog.close());
+    closeButton?.addEventListener("click", () => dialog.close());
     input?.addEventListener("input", () => {
         input.value = input.value.replace(/\D/g, "").slice(0, 4);
         message.textContent = "";
     });
 
     async function submitClassification(action) {
-        const classificationCode = input.value.trim();
+        const classificationCode = input?.value.trim() || "";
         if (action === "reassign" && !/^\d{4}$/.test(classificationCode)) {
             message.textContent = "Enter a 4-digit classification code.";
             input.focus();
@@ -172,8 +158,8 @@ document.querySelectorAll("[data-classification-dialog]").forEach(dialog => {
             return;
         }
 
-        reassignButton.disabled = true;
-        autoButton.disabled = true;
+        if (reassignButton) reassignButton.disabled = true;
+        if (autoButton) autoButton.disabled = true;
         message.textContent = action === "auto" ? "Automatically classifying…" : "Checking classification…";
         const hideProgress = window.showPythonProgress("Updating classification and affected components…");
         try {
@@ -207,8 +193,8 @@ document.querySelectorAll("[data-classification-dialog]").forEach(dialog => {
         } catch (error) {
             message.textContent = error.message || "Classification update failed.";
         } finally {
-            reassignButton.disabled = false;
-            autoButton.disabled = false;
+            if (reassignButton) reassignButton.disabled = false;
+            if (autoButton) autoButton.disabled = false;
             hideProgress();
         }
     }
@@ -217,21 +203,10 @@ document.querySelectorAll("[data-classification-dialog]").forEach(dialog => {
     autoButton?.addEventListener("click", () => submitClassification("auto"));
 });
 
-const deleteConsequences = {
-    Profile: "This also deletes the profile's segment files and segment news, but keeps the profile's own news.",
-    Segment: "This deletes the segment's files and news.",
-    Component: "This deletes the component's files and news, but keeps its listed company profiles and segments.",
-    ValueChain: "This deletes the value chain's files and news, but keeps its member components and value chains.",
-};
-
 document.querySelectorAll(".model-instance-delete-button").forEach(button => {
     button.addEventListener("click", async () => {
         const objectType = button.dataset.objectType;
         const objectId = button.dataset.objectId;
-        const consequence = deleteConsequences[objectType];
-        if (!consequence || !window.confirm(`Permanently delete ${objectType} ${objectId}?\n\n${consequence}`)) {
-            return;
-        }
 
         const password = await requestDeletionPassword();
         if (password === null) return;

@@ -28,7 +28,7 @@
 
 .model-instance-update-button,
 .model-instance-delete-button,
-.classification-edit-open {
+.model-instance-modify-button {
     padding: 3px 9px;
     border: 1px solid #cbd5e1;
     border-radius: 4px;
@@ -38,14 +38,46 @@
     font-size: 13px;
 }
 
-.model-instance-update-button:hover:not(:disabled) {
+.model-instance-update-button,
+.model-instance-modify-button {
+    min-width: 30px;
+    font-size: 17px;
+    line-height: 1.1;
+}
+
+.model-instance-update-button.is-updating {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 25px;
+    padding: 3px;
+}
+
+.update-spinner {
+    width: 11px;
+    height: 11px;
+    border: 1.5px solid #cbd5e1;
+    border-top-color: #64748b;
+    border-radius: 50%;
+    animation: update-spin 0.8s linear infinite;
+}
+
+@keyframes update-spin {
+    to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .update-spinner { animation-duration: 1.8s; }
+}
+
+.model-instance-update-button:hover:not(:disabled),
+.model-instance-modify-button:hover:not(:disabled) {
     background: #eef2f7;
 }
 
-.classification-edit-open:hover { background: #eef2f7; }
-
 .classification-edit-dialog {
-    width: min(460px, calc(100vw - 48px));
+    width: min(520px, calc(100vw - 48px));
     border: 1px solid #cbd5e1;
     border-radius: 8px;
     padding: 20px;
@@ -56,13 +88,25 @@
 .classification-edit-content { display: grid; gap: 10px; }
 .classification-edit-content h3,
 .classification-edit-content p { margin: 0; }
+.modify-section { display: grid; gap: 8px; padding: 12px; border: 1px solid #e2e8f0; border-radius: 7px; background: #f8fafc; }
+.modify-section h4 { margin: 0; color: #000000; }
+.modify-section p { color: #475569; }
+.modify-section label { margin-top: 2px; }
 .classification-edit-content label { font-weight: 600; }
-.classification-reassign-row { display: flex; gap: 8px; }
-.classification-reassign-row input { width: 110px; padding: 6px; font: inherit; }
+.classification-reassign-row { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.classification-reassign-row input { box-sizing: border-box; width: 130px; padding: 7px 9px; border: 1px solid #cbd5e1; border-radius: 5px; background: #fff; font: inherit; }
 .classification-edit-message { min-height: 1.3em; color: #b42318; }
-.classification-edit-actions { display: flex; justify-content: flex-end; gap: 8px; }
-.classification-edit-dialog button { padding: 5px 10px; cursor: pointer; }
+.classification-edit-dialog button {
+    box-sizing: border-box;
+    width: 110px;
+    padding: 5px 10px;
+    cursor: pointer;
+}
 .classification-edit-dialog button:disabled { cursor: wait; opacity: .6; }
+.delete-warning { line-height: 1.45; }
+.modify-dialog .model-instance-delete-button { justify-self: start; }
+.modify-dialog-footer { display: flex; justify-content: flex-end; }
+.settings-edit-button { justify-self: start; }
 
 .model-instance-delete-button {
     border-color: #fca5a5;
@@ -74,7 +118,8 @@
 }
 
 .model-instance-update-button:disabled,
-.model-instance-delete-button:disabled {
+.model-instance-delete-button:disabled,
+.model-instance-modify-button:disabled {
     cursor: wait;
     opacity: 0.65;
 }
@@ -457,6 +502,39 @@ a {
     background: #f3f4f6;
 }
 
+.classification-popup-button {
+    position: relative;
+    z-index: 1;
+    color: #1769aa;
+    font: inherit;
+    cursor: pointer;
+    text-align: left;
+    text-decoration: none;
+}
+
+.classification-popup-button:hover {
+    text-decoration: underline;
+}
+
+.segment-controls,
+.edit-segment-controls {
+    display: flex;
+    gap: 0.65em;
+}
+
+.segment-controls label,
+.edit-segment-controls label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.15em;
+}
+
+.segment-control-checkbox,
+.edit-segment-control {
+    vertical-align: middle;
+    margin: 0;
+}
+
 
 /* ─────────────────────────────
    Charts
@@ -468,7 +546,7 @@ a {
 }
 
 .chart-card {
-    padding: 0px;
+    padding: 5px 1px 5px 5px;
     background: white;
     border-radius: 5px;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
@@ -483,6 +561,49 @@ a {
     width: 100%;
     height: auto;
     cursor: pointer;
+}
+
+@media (max-width: 640px) {
+    .dict-content {
+        box-sizing: border-box;
+        width: 100%;
+        min-width: 0;
+        padding-right: 0;
+        padding-left: 0;
+    }
+
+    .dashboard {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .table-panel,
+    .charts-panel {
+        box-sizing: border-box;
+        flex: 1 1 100%;
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    .table-wrapper,
+    .table-scrollbar {
+        width: 100%;
+        max-width: 100%;
+    }
+
+    .dict-table {
+        width: max-content;
+        min-width: 100%;
+    }
+
+    .dict-table .row-label-column {
+        width: 130px;
+    }
+
+    .dict-table .financial-column {
+        width: 88px;
+    }
 }
 
 /* ─────────────────────────────
@@ -516,6 +637,7 @@ a {
     padding: 16px 20px;
     border-radius: 6px;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    font-size: 16px;
 }
 
 .qualitative-card h4 {
@@ -664,14 +786,22 @@ a {
 }
 
 .relation-row {
-    display: flex;
-    align-items: center;
+    display: grid;
+    grid-template-columns: 120px minmax(0, 1fr);
+    align-items: start;
     gap: 2px;
     margin: 0;
 }
 
+.relation-items {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+}
+
 .relation-label {
-    flex: 0 0 120px;
     font-weight: 600;
     color: #555;
 }
@@ -681,6 +811,8 @@ a {
     text-decoration: none;
     padding: 2px 4px;
     border-radius: 5px;
+    flex: 0 0 auto;
+    white-space: nowrap;
 }
 
 .relation-row a:hover {

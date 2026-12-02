@@ -14,20 +14,21 @@ body {
     box-sizing: border-box;
     padding: 0 2px;
     background: #222;
+    font-size: 14px;
 }
 
 .nav-link {
     color: #ccc;
     text-decoration: none;
-    padding: 5px 15px;
+    padding: 3px 3px;
     border-radius: 5px;
-    margin: 0 2px;
+    margin: 2px 2px;
     white-space: nowrap;
 }
 
 .nav-link:hover {
     color: #ffffff;
-    background: #b1b1b1;
+    background: #6a7180;
 }
 
 .nav-dropdown {
@@ -344,6 +345,10 @@ body {
     font: inherit;
 }
 
+.qp-plot-controls select {
+    font-weight: 700;
+}
+
 #qp-market-plot-chart {
     width: 100%;
     height: min(78vh, 900px);
@@ -397,7 +402,7 @@ body {
     width: 250px;
     height: 25px;
     padding: 5px;
-    font-size: 15px;
+    font-size: 14px;
     border: none;
     border-radius: 5px;
     box-sizing: border-box;
@@ -406,6 +411,7 @@ body {
 @media (max-width: 640px) {
     .navbar {
         padding: 3px 4px;
+        padding-left: 2px;
     }
 
     .nav-link {
@@ -417,7 +423,7 @@ body {
         flex: 1 1 100%;
         width: 100%;
         max-width: none;
-        margin: 4px 6px 3px;
+        margin: 3px 1px 3px;
     }
 }
 

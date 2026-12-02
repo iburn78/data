@@ -1,6 +1,42 @@
-function enterEditMode(card) {
+function requestInfoEditPassword() {
+    const dialog = document.createElement("dialog");
+    dialog.className = "deletion-password-dialog";
+    dialog.innerHTML = `
+        <form>
+            <label for="settings-info-password">Enter the info-section password to edit:</label>
+            <input id="settings-info-password" type="password" autocomplete="current-password" required>
+            <div class="deletion-password-actions">
+                <button type="button" data-cancel>Cancel</button>
+                <button type="submit">Continue</button>
+            </div>
+        </form>
+    `;
+    document.body.appendChild(dialog);
+
+    return new Promise(resolve => {
+        const input = dialog.querySelector("input");
+        const finish = value => {
+            dialog.close();
+            dialog.remove();
+            resolve(value);
+        };
+        dialog.querySelector("form").addEventListener("submit", event => {
+            event.preventDefault();
+            finish(input.value);
+        });
+        dialog.querySelector("[data-cancel]").addEventListener("click", () => finish(null));
+        dialog.addEventListener("cancel", event => {
+            event.preventDefault();
+            finish(null);
+        });
+        dialog.showModal();
+        input.focus();
+    });
+}
+
+function enterEditMode(card, passwordOverride = null, onAuthorized = null) {
     const passwordInput = card.querySelector(".edit-password");
-    const password = passwordInput.value;
+    const password = passwordOverride ?? passwordInput.value;
 
     if (!password) {
         alert("Enter password.");
@@ -27,6 +63,7 @@ function enterEditMode(card) {
     })
     .then(data => {
         card.dataset.editToken = data.token;
+        onAuthorized?.();
         createEditor(card, sectionName);
     })
     .catch(error => {
@@ -145,13 +182,8 @@ function renderEditor(card, values) {
         const valueDiv = document.createElement("div");
         valueDiv.className = "edit-value";
 
-        /*
-         * reviewed
-         */
         if (key === "reviewed") {
-
             const checkbox = document.createElement("input");
-
             checkbox.type = "checkbox";
             checkbox.className = "edit-reviewed";
             checkbox.checked = value;
@@ -169,10 +201,7 @@ function renderEditor(card, values) {
 
             valueDiv.appendChild(checkbox);
             valueDiv.appendChild(text);
-        }
-
-        /* Boolean fields such as create_segments */
-        else if (typeof value === "boolean") {
+        } else if (typeof value === "boolean") {
             const checkbox = document.createElement("input");
             checkbox.type = "checkbox";
             checkbox.className = "edit-boolean";
@@ -184,9 +213,7 @@ function renderEditor(card, values) {
                 shortcut.textContent = " (s)";
                 valueDiv.appendChild(shortcut);
             }
-        }
-
-        if (key === "create_segments" && Array.isArray(value)) {
+        } else if (key === "create_segments" && Array.isArray(value)) {
             const controls = document.createElement("div");
             controls.className = "edit-segment-controls";
             value.forEach((checked, index) => {
@@ -201,12 +228,7 @@ function renderEditor(card, values) {
                 controls.appendChild(option);
             });
             valueDiv.appendChild(controls);
-        }
-
-        /*
-         * List
-         */
-        else if (Array.isArray(value)) {
+        } else if (Array.isArray(value)) {
 
             const list = document.createElement("div");
             list.className = "edit-list";
@@ -228,12 +250,7 @@ function renderEditor(card, values) {
 
             valueDiv.appendChild(list);
             valueDiv.appendChild(addButton);
-        }
-
-        /*
-         * Scalar
-         */
-        else {
+        } else {
             if (key === "notes") {
                 const input = document.createElement("textarea");
                 input.className = "edit-scalar edit-notes";
@@ -1097,7 +1114,7 @@ document.addEventListener("DOMContentLoaded", () => {
             ?.textContent.trim().toLowerCase() === "news");
 
     if (newsCard && objectType && objectId
-        && !newsCard.querySelector(".news-update-button")) {
+        && !document.querySelector(".news-update-button")) {
         const actions = document.createElement("div");
         actions.className = "qualitative-actions";
         const button = document.createElement("button");
@@ -1366,4 +1383,15 @@ document.addEventListener("DOMContentLoaded", () => {
                 );
             }
         });
+
+    document.querySelectorAll("[data-settings-info-edit]").forEach(button => {
+        button.addEventListener("click", async () => {
+            const card = document.querySelector('.qualitative-card[data-section="info_section"]');
+            if (!card) return;
+            const password = await requestInfoEditPassword();
+            if (password === null) return;
+            const settingsDialog = button.closest("[data-modify-dialog]");
+            enterEditMode(card, password, () => settingsDialog?.close());
+        });
+    });
 });
