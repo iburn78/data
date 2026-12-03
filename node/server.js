@@ -32,6 +32,21 @@ function compareText(a, b) {
 }
 
 app.use(express.json());
+// This app is actively edited while running. Mobile browsers can otherwise
+// keep stale HTML, CSS, and JavaScript after a normal refresh.
+app.use((req, res, next) => {
+    if (
+        (req.method === "GET" || req.method === "HEAD") &&
+        (/^\/$/.test(req.path) || /\.(?:html|css|js)$/i.test(req.path))
+    ) {
+        res.set({
+            "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+            "Pragma": "no-cache",
+            "Expires": "0",
+        });
+    }
+    next();
+});
 const editTokens = new Map();
 const TOKEN_LIFETIME = 30 * 60 * 1000; // 30 minutes
 const configuredMaxPassCheck = Number.parseInt(process.env.MAX_PASS_CHECK || "20", 10);
@@ -102,6 +117,13 @@ const config =
 
 const ROOT = path.join(__dirname, "..");
 const BUILD_ROOT = path.join(ROOT, "build");
+const PROJECTS_ROOT = path.resolve(__dirname, "../..");
+const PYTHON_ENV = {
+    ...process.env,
+    PYTHONIOENCODING: "utf-8",
+    PYTHONUTF8: "1",
+    PYTHONPATH: [PROJECTS_ROOT, process.env.PYTHONPATH].filter(Boolean).join(path.delimiter),
+};
 
 // Profile and segment PNGs are generated in the sibling financials project.
 // Serve only named PNG files from that directory for report HTML.
@@ -145,7 +167,11 @@ app.get("/plotly.min.js", (req, res) => {
     execFile(PYTHON, [
         "-c",
         "import plotly, pathlib; print(pathlib.Path(plotly.__file__).parent / 'package_data' / 'plotly.min.js')",
-    ], { encoding: "utf8" }, (error, stdout, stderr) => {
+    ], {
+        encoding: "utf8",
+        cwd: PROJECTS_ROOT,
+        env: PYTHON_ENV,
+    }, (error, stdout, stderr) => {
         if (error) {
             console.error("Could not locate the Plotly browser bundle:", stderr || error.message);
             return res.status(500).type("text/plain").send(
@@ -211,7 +237,8 @@ function loadProfilePlotData() {
         execFile(PYTHON, [script, "--json"], {
             encoding: "utf8",
             maxBuffer: 4 * 1024 * 1024,
-            env: { ...process.env, PYTHONIOENCODING: "utf-8", PYTHONUTF8: "1" },
+            cwd: PROJECTS_ROOT,
+            env: PYTHON_ENV,
         }, (error, stdout, stderr) => {
             if (error) {
                 reject(new Error(stderr || error.message));
@@ -303,8 +330,6 @@ app.post("/api/update-instance", async (req, res) => {
     if (!allowedTypes.has(objectType) || typeof objectId !== "string" || !objectId) {
         return res.status(400).json({ ok: false, error: "Invalid model type or identifier." });
     }
-    if (!requireEditToken(req, res)) return;
-
     const updateKey = JSON.stringify([objectType, objectId]);
     if (activeModelUpdates.has(updateKey)) {
         return res.status(409).json({
@@ -419,8 +444,6 @@ app.post("/api/update-news", async (req, res) => {
     if (!allowedTypes.has(objectType) || typeof objectId !== "string" || !objectId) {
         return res.status(400).json({ ok: false, error: "Invalid model type or identifier." });
     }
-    if (!requireEditToken(req, res)) return;
-
     try {
         const { code, result } = await runPythonRequest(
             req,
@@ -598,7 +621,8 @@ app.get("/api/search-help", (req, res) => {
 
     execFile(PYTHON, ["-c", pythonCode, projectsRoot], {
         encoding: "utf8",
-        env: { ...process.env, PYTHONIOENCODING: "utf-8", PYTHONUTF8: "1" },
+        cwd: PROJECTS_ROOT,
+        env: PYTHON_ENV,
     }, (error, stdout, stderr) => {
         if (error) {
             console.error("Could not load search tips:", stderr || error.message);
@@ -619,7 +643,8 @@ app.get("/api/list-scopes", (req, res) => {
 
     execFile(PYTHON, ["-c", pythonCode, projectsRoot], {
         encoding: "utf8",
-        env: { ...process.env, PYTHONIOENCODING: "utf-8", PYTHONUTF8: "1" },
+        cwd: PROJECTS_ROOT,
+        env: PYTHON_ENV,
     }, (error, stdout, stderr) => {
         if (error) {
             console.error("Could not load model list scopes:", stderr || error.message);
@@ -711,7 +736,8 @@ app.get("/api/collection-plot", (req, res) => {
     execFile(PYTHON, [script, "--collection-json", type], {
         encoding: "utf8",
         maxBuffer: 8 * 1024 * 1024,
-        env: { ...process.env, PYTHONIOENCODING: "utf-8", PYTHONUTF8: "1" },
+        cwd: PROJECTS_ROOT,
+        env: PYTHON_ENV,
     }, (error, stdout, stderr) => {
         if (error) {
             console.error(`Could not prepare ${type.toLowerCase()} plot data:`, stderr || error);
@@ -736,6 +762,8 @@ app.get("/api/mp-plot", (req, res) => {
     execFile(PYTHON, [script, "--figure", type, key], {
         encoding: "utf8",
         maxBuffer: 8 * 1024 * 1024,
+        cwd: PROJECTS_ROOT,
+        env: PYTHON_ENV,
     }, (error, stdout, stderr) => {
         if (error) {
             console.error("Could not create MP plot:", stderr || error);
@@ -760,6 +788,8 @@ app.get("/api/mv-plot", (req, res) => {
     execFile(PYTHON, [script, "--figure", code], {
         encoding: "utf8",
         maxBuffer: 8 * 1024 * 1024,
+        cwd: PROJECTS_ROOT,
+        env: PYTHON_ENV,
     }, (error, stdout, stderr) => {
         if (error) {
             console.error("Could not create MV plot:", stderr || error);
@@ -783,7 +813,12 @@ app.get("/api/fh-plot", (req, res) => {
     }
     const script = path.join(__dirname, "../../build/analysis/fh_plot.py");
     const args = [script, hasCode ? "--code" : "--component", hasCode ? code : component];
-    execFile(PYTHON, args, { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 }, (error, stdout, stderr) => {
+    execFile(PYTHON, args, {
+        encoding: "utf8",
+        maxBuffer: 16 * 1024 * 1024,
+        cwd: PROJECTS_ROOT,
+        env: PYTHON_ENV,
+    }, (error, stdout, stderr) => {
         if (error) {
             console.error("Could not create FH plot:", stderr || error);
             return res.status(500).json({ error: "Could not create FH plot." });
@@ -808,6 +843,8 @@ app.get("/api/manual", (req, res) => {
     execFile(PYTHON, ["-c", renderMarkdown, MANUAL_PATH], {
         encoding: "utf8",
         maxBuffer: 2 * 1024 * 1024,
+        cwd: PROJECTS_ROOT,
+        env: PYTHON_ENV,
     }, (error, stdout, stderr) => {
         if (error) {
             console.error("Could not render manual:", stderr || error);

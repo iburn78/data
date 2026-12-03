@@ -2,7 +2,7 @@
     font-family: "Noto Sans KR", "Malgun Gothic", sans-serif;
     background: #f5f6f8;
     margin: 0;
-    padding: 5px;
+    padding: 2px;
 }
 
 .dict-content h3 {
@@ -628,11 +628,13 @@ a {
 
 .qualitative-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
     gap: 16px;
 }
 
 .qualitative-card {
+    box-sizing: border-box;
+    min-width: 0;
     background: white;
     padding: 16px 20px;
     border-radius: 6px;
@@ -646,6 +648,7 @@ a {
 }
 
 .qualitative-content {
+    min-width: 0;
     font-size: 1em;
 }
 
@@ -664,7 +667,10 @@ a {
 }
 
 .qualitative-table {
+    box-sizing: border-box;
     width: 100%;
+    max-width: 100%;
+    table-layout: fixed;
     border-collapse: collapse;
     font-size: 1em;
 }
@@ -676,6 +682,7 @@ a {
     vertical-align: top;
     border-bottom: 1px solid #e5e7eb;
     white-space: pre-wrap;
+    overflow-wrap: anywhere;
 }
 
 .qualitative-table td:has(input) {
@@ -685,13 +692,14 @@ a {
 .qualitative-table th {
     width: 30%;
     font-weight: 500;
-    white-space: nowrap;
+    white-space: normal;
     background: #f8fafc;
 }
 
 .qualitative-table td .qualitative-table {
     margin: -8px -10px;
     width: calc(100% + 20px);
+    max-width: none;
 }
 
 .qualitative-table tr:last-child > th,

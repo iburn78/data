@@ -580,6 +580,11 @@ async function deleteLlmResearch(button, dialog, mirrorDialog = dialog) {
 }
 
 function openLlmResearchWindow(dialog) {
+    if (window.matchMedia("(max-width: 700px)").matches) {
+        dialog.showModal();
+        return;
+    }
+
     const objectType = dialog.dataset.objectType;
     const objectId = dialog.dataset.objectId;
     const windowName = `llm-research-${objectType}-${objectId}`
@@ -602,7 +607,7 @@ function openLlmResearchWindow(dialog) {
 
     const popupDocument = researchWindow.document;
     popupDocument.open();
-    popupDocument.write("<!DOCTYPE html><html><head><meta charset=\"utf-8\"></head><body></body></html>");
+    popupDocument.write("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\"></head><body></body></html>");
     popupDocument.close();
     popupDocument.title = `LLM Research — ${objectId}`;
 
@@ -614,9 +619,9 @@ function openLlmResearchWindow(dialog) {
     }
     const popupStyle = popupDocument.createElement("style");
     popupStyle.textContent = `
-        html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+        html, body { width: 100%; height: 100%; min-height: 100dvh; margin: 0; overflow: hidden; }
         body { color: #1f2937; background: #fff; }
-        .llm-research-popup { display: flex; flex-direction: column; width: 100%; height: 100%; }
+        .llm-research-popup { display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 100dvh; }
         .llm-research-popup .llm-research-dialog-header { flex: 0 0 auto; position: static; }
         .llm-research-popup .llm-research-dialog-content {
             box-sizing: border-box; flex: 1 1 auto; width: 100%; min-height: 0;
@@ -654,8 +659,9 @@ function openLlmResearchWindow(dialog) {
 function openPlotWindow(button, plotType) {
     const template = document.getElementById(button.getAttribute("aria-controls"));
     if (!template) return;
-    const popupWidth = Math.round(window.screen.availWidth * 0.8);
-    const popupHeight = Math.round(window.screen.availHeight * 0.7);
+    const mobileViewport = window.matchMedia("(max-width: 700px)").matches;
+    const popupWidth = Math.round(window.screen.availWidth * (mobileViewport ? 1 : 0.8));
+    const popupHeight = Math.round(window.screen.availHeight * (mobileViewport ? 1 : 0.7));
     const popupLeft = window.screen.availLeft
         + Math.max(0, (window.screen.availWidth - popupWidth) / 2);
     const popupTop = window.screen.availTop
@@ -663,7 +669,9 @@ function openPlotWindow(button, plotType) {
     const plotWindow = window.open(
         "",
         `${plotType}-plot-${template.id}`,
-        `popup=yes,width=${popupWidth},height=${popupHeight},left=${popupLeft},top=${popupTop},resizable=yes,scrollbars=yes`
+        mobileViewport
+            ? undefined
+            : `popup=yes,width=${popupWidth},height=${popupHeight},left=${popupLeft},top=${popupTop},resizable=yes,scrollbars=yes`
     );
     if (!plotWindow) return;
 
@@ -675,9 +683,25 @@ function openPlotWindow(button, plotType) {
     plotWindow.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>${title.replace(/[<>&"']/g, "")}</title>${stylesheets}
-        <style>html,body{width:100%;height:100%;margin:0}body{overflow:hidden}.${plotType}-plot-popup{width:100%;height:100%}.${plotType}-plot-popup .plotly-graph-div{width:100%!important;height:100%!important}</style>
+        <style>html,body{width:100%;height:100%;min-height:100vh;min-height:100dvh;margin:0}body{overflow:hidden}.${plotType}-plot-popup{width:100%;height:100%;min-height:100dvh}.${plotType}-plot-popup .plotly-graph-div{width:100%!important;height:100%!important}</style>
         </head><body><main class="${plotType}-plot-popup">${template.innerHTML}</main></body></html>`);
     plotWindow.document.close();
+    plotWindow.addEventListener("load", () => {
+        plotWindow.document.querySelectorAll(".plotly-graph-div").forEach(graph => {
+            plotWindow.Plotly?.Plots.resize(graph);
+        });
+    }, { once: true });
+}
+
+function fitFigureToPlotWindow(plotWindow, figure) {
+    const layout = { ...figure.layout, autosize: true };
+    if (plotWindow.innerWidth <= 700) {
+        layout.margin = { ...layout.margin, l: 48, r: 18, t: Math.max(layout.margin?.t || 0, 75), b: 70 };
+        for (const key of ["legend", "legend2"]) {
+            if (layout[key]) layout[key] = { ...layout[key], x: 0, y: key === "legend" ? -0.18 : -0.34, xanchor: "left", yanchor: "top", orientation: "h" };
+        }
+    }
+    return { ...figure, layout };
 }
 
 function openRomaPlotWindow(button) {
@@ -687,11 +711,12 @@ function openRomaPlotWindow(button) {
 function openMpPlotWindow(button) {
     const objectType = button.dataset.objectType;
     const objectKey = button.dataset.objectId;
-    const popupWidth = Math.round(Math.min(
+    const mobileViewport = window.matchMedia("(max-width: 700px)").matches;
+    const popupWidth = Math.round(mobileViewport ? window.screen.availWidth : Math.min(
         window.screen.availWidth * 0.8,
         window.outerWidth * 0.9
     ));
-    const popupHeight = Math.round(Math.min(
+    const popupHeight = Math.round(mobileViewport ? window.screen.availHeight : Math.min(
         window.screen.availHeight * 0.7,
         window.outerHeight * 0.8
     ));
@@ -702,16 +727,19 @@ function openMpPlotWindow(button) {
     const plotWindow = window.open(
         "",
         `mp-plot-${objectType}-${objectKey}`,
-        `popup=yes,width=${popupWidth},height=${popupHeight},left=${popupLeft},top=${popupTop},resizable=yes,scrollbars=yes`
+        mobileViewport
+            ? undefined
+            : `popup=yes,width=${popupWidth},height=${popupHeight},left=${popupLeft},top=${popupTop},resizable=yes,scrollbars=yes`
     );
     if (!plotWindow) return;
 
     plotWindow.document.open();
     plotWindow.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <style>html,body{width:100%;height:100%;margin:0}body{overflow:hidden}
-        #mp-plot{width:100%;height:100%}</style>
-        </head><body><div id="mp-plot-status" style="padding:12px">Loading MP plot…</div>
+        <style>html,body{width:100%;height:100%;min-height:100vh;min-height:100dvh;margin:0}body{overflow:hidden}
+        #mp-plot{position:absolute;inset:0;width:100%;height:100%;height:100dvh}
+        #mp-plot-status{position:relative;z-index:2;width:max-content;max-width:calc(100% - 24px);box-sizing:border-box;padding:12px;background:#fff;border:1px solid #cbd5e1;border-radius:6px}</style>
+        </head><body><div id="mp-plot-status">Loading MP plot…</div>
         <div id="mp-plot"></div></body></html>`);
     plotWindow.document.close();
     plotWindow.document.title = `MP plot — ${objectKey}`;
@@ -729,12 +757,8 @@ function openMpPlotWindow(button) {
             if (!response.ok) throw new Error(result.error || "Could not load MP plot.");
 
             const graph = plotWindow.document.getElementById("mp-plot");
-            await plotWindow.Plotly.react(
-                graph,
-                result.figure.data,
-                result.figure.layout,
-                { responsive: true }
-            );
+            const figure = fitFigureToPlotWindow(plotWindow, result.figure);
+            await plotWindow.Plotly.react(graph, figure.data, figure.layout, { responsive: true });
             const resizePlot = () => plotWindow.Plotly.Plots.resize(graph);
             const resizeObserver = new plotWindow.ResizeObserver(() => {
                 plotWindow.requestAnimationFrame(resizePlot);
@@ -765,8 +789,9 @@ function openMpPlotWindow(button) {
 
 function openMvPlotWindow(button) {
     const code = button.dataset.code;
-    const popupWidth = Math.round(window.screen.availWidth * 0.85);
-    const popupHeight = Math.round(window.screen.availHeight * 0.8);
+    const mobileViewport = window.matchMedia("(max-width: 700px)").matches;
+    const popupWidth = Math.round(window.screen.availWidth * (mobileViewport ? 1 : 0.85));
+    const popupHeight = Math.round(window.screen.availHeight * (mobileViewport ? 1 : 0.8));
     const popupLeft = window.screen.availLeft
         + Math.max(0, (window.screen.availWidth - popupWidth) / 2);
     const popupTop = window.screen.availTop
@@ -774,7 +799,9 @@ function openMvPlotWindow(button) {
     const plotWindow = window.open(
         "",
         `mv-plot-${code}`,
-        `popup=yes,width=${popupWidth},height=${popupHeight},left=${popupLeft},top=${popupTop},resizable=yes,scrollbars=yes`
+        mobileViewport
+            ? undefined
+            : `popup=yes,width=${popupWidth},height=${popupHeight},left=${popupLeft},top=${popupTop},resizable=yes,scrollbars=yes`
     );
     if (!plotWindow) return;
 
@@ -821,11 +848,18 @@ function openFhPlotWindow(button) {
     const component = button.dataset.component;
     if (!code && !component) return;
     const plotKey = code || component;
-    const popupWidth = Math.round(window.screen.availWidth * 0.85);
-    const popupHeight = Math.round(window.screen.availHeight * 0.8);
+    const mobileViewport = window.matchMedia("(max-width: 700px)").matches;
+    const popupWidth = Math.round(window.screen.availWidth * (mobileViewport ? 1 : 0.85));
+    const popupHeight = Math.round(window.screen.availHeight * (mobileViewport ? 1 : 0.8));
     const popupLeft = window.screen.availLeft + Math.round((window.screen.availWidth - popupWidth) / 2);
     const popupTop = window.screen.availTop + Math.round(window.screen.availHeight * 0.08);
-    const plotWindow = window.open("", `fh-plot-${plotKey}`, `popup=yes,width=${popupWidth},height=${popupHeight},left=${popupLeft},top=${popupTop},resizable=yes,scrollbars=yes`);
+    const plotWindow = window.open(
+        "",
+        `fh-plot-${plotKey}`,
+        mobileViewport
+            ? undefined
+            : `popup=yes,width=${popupWidth},height=${popupHeight},left=${popupLeft},top=${popupTop},resizable=yes,scrollbars=yes`
+    );
     if (!plotWindow) return;
     plotWindow.document.open();
     plotWindow.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8">
@@ -861,6 +895,14 @@ function openFhPlotWindow(button) {
  * Initial event handlers
  */
 document.addEventListener("DOMContentLoaded", () => {
+
+    // Older generated pages contain the model keys as headings. Format only
+    // their visible text; identifiers used by APIs remain unchanged.
+    document.querySelectorAll(
+        ".qualitative-card .qualitative-header h4, .qualitative-card .qualitative-table th"
+    ).forEach(title => {
+        title.textContent = title.textContent.replaceAll("_", " ");
+    });
 
     const plotTarget = [...document.querySelectorAll(".llm-research-trigger-row")]
         .find(row => ["Component", "ValueChain"].includes(row.dataset.objectType));
@@ -1179,15 +1221,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
     document.querySelectorAll(".news-update-button").forEach(button => {
         button.addEventListener("click", async () => {
-            let token;
-            try {
-                token = await window.requestEditToken("Enter the info-section password to update news:");
-            } catch (error) {
-                alert(error.message || "Password check failed.");
-                return;
-            }
-            if (!token) return;
-
             const hideProgress = window.showPythonProgress("Collecting and summarizing news…");
             button.disabled = true;
             try {
@@ -1197,7 +1230,6 @@ document.addEventListener("DOMContentLoaded", () => {
                     body: JSON.stringify({
                         objectType: button.dataset.objectType || objectType,
                         objectId: button.dataset.objectId || objectId,
-                        token,
                         progressId: hideProgress.progressId,
                     }),
                 });

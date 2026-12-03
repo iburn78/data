@@ -1,11 +1,16 @@
 .qualitative-header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
+    min-width: 0;
 }
 
 .qualitative-header h4 {
+    min-width: 0;
+    word-break: normal;
+    overflow-wrap: break-word;
     margin: 0;
 }
 
@@ -14,7 +19,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 6px;
-    margin: 8px 0 12px;
+    margin: 8px 1px 12px;
 }
 
 .llm-research-link {
@@ -177,8 +182,31 @@
     text-align: left;
 }
 
+@media (max-width: 700px) {
+    .llm-research-dialog {
+        position: fixed;
+        inset: 0;
+        box-sizing: border-box;
+        width: 100vw;
+        max-width: 100vw;
+        height: 100dvh;
+        max-height: 100dvh;
+        margin: auto;
+        border-radius: 0;
+    }
+
+    .llm-research-dialog-header {
+        padding: 12px 14px;
+    }
+
+    .llm-research-dialog-content {
+        padding: 14px;
+    }
+}
+
 .qualitative-actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 5px;
 }

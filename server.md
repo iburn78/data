@@ -38,6 +38,16 @@ Run this from Terminal whenever you want to restart Node:
 
 This uses `launchctl kickstart -k` to restart the managed job. The LaunchAgent must be loaded (normally it is loaded automatically at login).
 
+### Start, stop, and view errors
+
+```bash
+~/projects/data/node/start-server.sh
+~/projects/data/node/stop-server.sh
+~/projects/data/node/show-error-logs.sh
+```
+
+`start-server.sh` loads the installed LaunchAgent if needed. Its `RunAtLoad` and `KeepAlive` settings remain enabled, so it starts again at future logins and is relaunched if it exits. `stop-server.sh` unloads it for the current login session; it will start again at the next login. `show-error-logs.sh` opens the Node error log in Vim. Press `:q` and Enter to close Vim.
+
 ### Node status, start, and stop
 
 ```bash

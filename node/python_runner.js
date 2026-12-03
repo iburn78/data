@@ -1,5 +1,7 @@
 const { spawn } = require("child_process");
 const { StringDecoder } = require("string_decoder");
+const path = require("path");
+const PROJECTS_ROOT = path.resolve(__dirname, "../..");
 
 const progressTasks = new Map();
 
@@ -50,12 +52,16 @@ function runPython(python, script, input, label = "Python task") {
             [script],
             {
                 stdio: ["pipe", "pipe", "pipe", "pipe"],
+                cwd: PROJECTS_ROOT,
                 // Node sends JSON as UTF-8; make Python decode it the same way
                 // on Windows, where the locale encoding may be a legacy code page.
                 env: {
                     ...process.env,
                     PYTHONIOENCODING: "utf-8",
                     PYTHONUNBUFFERED: "1",
+                    PYTHONPATH: [PROJECTS_ROOT, process.env.PYTHONPATH]
+                        .filter(Boolean)
+                        .join(path.delimiter),
                 },
             }
         );

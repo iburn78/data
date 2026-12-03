@@ -132,14 +132,31 @@ setupTableScrollbar();
 
 // news and images pop-up
 function openImagePopup(sourceImage) {
+    // Mobile browsers ignore popup sizing and can leave a manually-created
+    // about:blank document at its default tiny layout viewport. Let the
+    // browser's native image viewer fit the original image to the screen.
+    if (window.matchMedia("(max-width: 700px)").matches) {
+        window.open(sourceImage.currentSrc || sourceImage.src, "_blank");
+        return;
+    }
+
     const chromeWidth = Math.max(0, window.outerWidth - window.innerWidth);
     const chromeHeight = Math.max(0, window.outerHeight - window.innerHeight);
-    const tempWidth = Math.min(sourceImage.naturalWidth, Math.max(1, screen.availWidth - chromeWidth));
-    const tempHeight = Math.min(sourceImage.naturalHeight, Math.max(1, screen.availHeight - chromeHeight));
-    const fittedHeight = sourceImage.naturalHeight * tempWidth / sourceImage.naturalWidth;
-    const popupHeight = Math.round(Math.min(fittedHeight, tempHeight));
-    const windowWidth = tempWidth + chromeWidth;
-    const windowHeight = popupHeight + chromeHeight;
+    // Ask for the largest window that can show the image without enlarging it.
+    // Browser chrome measurements are only estimates (and vary with DevTools,
+    // mobile browsers, and display scaling), so the popup also fits the image
+    // against its own viewport below.
+    const availableWidth = Math.max(1, screen.availWidth - chromeWidth);
+    const availableHeight = Math.max(1, screen.availHeight - chromeHeight);
+    const scale = Math.min(
+        1,
+        availableWidth / sourceImage.naturalWidth,
+        availableHeight / sourceImage.naturalHeight
+    );
+    const imageWidth = Math.max(1, Math.floor(sourceImage.naturalWidth * scale));
+    const imageHeight = Math.max(1, Math.floor(sourceImage.naturalHeight * scale));
+    const windowWidth = imageWidth + chromeWidth;
+    const windowHeight = imageHeight + chromeHeight;
     const popup = window.open(
         "",
         "_blank",
@@ -148,16 +165,23 @@ function openImagePopup(sourceImage) {
     if (!popup) return;
 
     popup.document.title = "Image";
+    const viewport = popup.document.createElement("meta");
+    viewport.name = "viewport";
+    viewport.content = "width=device-width, initial-scale=1, maximum-scale=1";
+    popup.document.head.appendChild(viewport);
     popup.document.documentElement.style.cssText = "margin:0; padding:0; background:#fff;";
     popup.document.body.style.cssText = "margin:0; padding:0; overflow:auto; background:#fff;";
     const image = popup.document.createElement("img");
     image.alt = sourceImage.alt || "";
-    image.style.cssText = `display:block; width:${tempWidth}px; max-width:100vw; height:auto;`;
+    image.style.cssText = "display:block; width:auto; height:auto; max-width:100vw; max-height:100vh; object-fit:contain;";
     image.src = sourceImage.src;
     popup.document.body.appendChild(image);
 }
 
 function openPopup(url, fullWindow = false) {
+    const clickedImage = url instanceof HTMLImageElement ? url : null;
+    if (clickedImage) url = clickedImage.currentSrc || clickedImage.src;
+
     let targetUrl;
 
     if (/^https?:\/\//i.test(url)) {
@@ -177,10 +201,18 @@ function openPopup(url, fullWindow = false) {
     }
 
     if (!fullWindow) {
-        const absoluteImageUrl = new URL(url, location.href).href;
-        const sourceImage = [...document.querySelectorAll(".analysis-image")].find(
-            image => image.src === absoluteImageUrl
-        );
+        const absoluteImageUrl = new URL(url, location.href);
+        const sourceImage = clickedImage || [...document.querySelectorAll(".analysis-image")].find(image => {
+            const candidates = [image.currentSrc, image.src, image.getAttribute("src")]
+                .filter(Boolean)
+                .map(candidate => new URL(candidate, location.href));
+            return candidates.some(candidate =>
+                candidate.href === absoluteImageUrl.href ||
+                (candidate.origin === absoluteImageUrl.origin &&
+                    candidate.pathname === absoluteImageUrl.pathname &&
+                    candidate.search === absoluteImageUrl.search)
+            );
+        });
         if (sourceImage?.naturalWidth && sourceImage?.naturalHeight) {
             openImagePopup(sourceImage);
             return;
