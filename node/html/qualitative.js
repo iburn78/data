@@ -1234,6 +1234,10 @@ document.addEventListener("DOMContentLoaded", () => {
                     }),
                 });
                 const result = await response.json();
+                if (result.ignored) {
+                    button.disabled = false;
+                    return;
+                }
                 if (!response.ok || !result.ok) {
                     throw new Error(result.error || "News update failed.");
                 }

@@ -18,6 +18,46 @@ const { loadData } = require("./data");
 const { getComponents, getComponentsForMember, getValuechains } = require("./lookup");
 const app = express();
 const activeModelUpdates = new Set();
+const htmlUpdateAttempts = new Map();
+
+function readHtmlUpdateLapseMs() {
+    const settingsPath = path.resolve(__dirname, "../../build/models/settings.py");
+    const settingsSource = fs.readFileSync(settingsPath, "utf8");
+    const match = settingsSource.match(
+        /^\s*HTML_UPDATE_BUTTONS_MIN_LAPSE_REQUIRED\s*=\s*(\d+(?:\.\d+)?)\s*(?:#.*)?$/m
+    );
+    const minutes = match ? Number(match[1]) : NaN;
+    if (!Number.isFinite(minutes) || minutes < 0) {
+        throw new Error(`Invalid HTML_UPDATE_BUTTONS_MIN_LAPSE_REQUIRED in ${settingsPath}`);
+    }
+    return minutes * 60 * 1000;
+}
+
+const HTML_UPDATE_BUTTONS_MIN_LAPSE_MS = readHtmlUpdateLapseMs();
+
+function acceptHtmlUpdateAttempt(req, res, objectType, objectId) {
+    const key = JSON.stringify([objectType, objectId.normalize("NFC").trim()]);
+    const now = Date.now();
+    const lastAttempt = htmlUpdateAttempts.get(key);
+    if (lastAttempt !== undefined && now - lastAttempt < HTML_UPDATE_BUTTONS_MIN_LAPSE_MS) {
+        const retryAfterSeconds = Math.ceil(
+            (HTML_UPDATE_BUTTONS_MIN_LAPSE_MS - (now - lastAttempt)) / 1000
+        );
+        res.status(429).json({ ok: false, ignored: true, retryAfterSeconds });
+        return false;
+    }
+
+    htmlUpdateAttempts.set(key, now);
+    for (const [attemptKey, attemptedAt] of htmlUpdateAttempts) {
+        if (now - attemptedAt >= HTML_UPDATE_BUTTONS_MIN_LAPSE_MS) {
+            htmlUpdateAttempts.delete(attemptKey);
+        }
+    }
+    while (htmlUpdateAttempts.size > 10000) {
+        htmlUpdateAttempts.delete(htmlUpdateAttempts.keys().next().value);
+    }
+    return true;
+}
 
 // Use Unicode NFC followed by JavaScript's locale-independent UTF-16 order,
 // with the original spelling as a deterministic tie-breaker.
@@ -330,6 +370,7 @@ app.post("/api/update-instance", async (req, res) => {
     if (!allowedTypes.has(objectType) || typeof objectId !== "string" || !objectId) {
         return res.status(400).json({ ok: false, error: "Invalid model type or identifier." });
     }
+    if (!acceptHtmlUpdateAttempt(req, res, objectType, objectId)) return;
     const updateKey = JSON.stringify([objectType, objectId]);
     if (activeModelUpdates.has(updateKey)) {
         return res.status(409).json({
@@ -444,6 +485,7 @@ app.post("/api/update-news", async (req, res) => {
     if (!allowedTypes.has(objectType) || typeof objectId !== "string" || !objectId) {
         return res.status(400).json({ ok: false, error: "Invalid model type or identifier." });
     }
+    if (!acceptHtmlUpdateAttempt(req, res, objectType, objectId)) return;
     try {
         const { code, result } = await runPythonRequest(
             req,

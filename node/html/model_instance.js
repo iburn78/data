@@ -70,6 +70,14 @@ document.querySelectorAll(".model-instance-update-button").forEach(button => {
                 }),
             });
             const result = await response.json();
+            if (result.ignored) {
+                button.disabled = false;
+                button.textContent = originalText;
+                if (originalAriaLabel === null) button.removeAttribute("aria-label");
+                else button.setAttribute("aria-label", originalAriaLabel);
+                button.classList.remove("is-updating");
+                return;
+            }
             if (!response.ok || !result.ok) {
                 throw new Error(result.error || "Model update failed.");
             }
