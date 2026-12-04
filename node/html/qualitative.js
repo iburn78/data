@@ -1,11 +1,11 @@
 function requestInfoEditPassword() {
     const dialog = document.createElement("dialog");
-    dialog.className = "deletion-password-dialog";
+    dialog.className = "password-dialog";
     dialog.innerHTML = `
         <form>
-            <label for="settings-info-password">Enter the info-section password to edit:</label>
+            <label for="settings-info-password">Enter password to edit:</label>
             <input id="settings-info-password" type="password" autocomplete="current-password" required>
-            <div class="deletion-password-actions">
+            <div class="password-dialog-actions">
                 <button type="button" data-cancel>Cancel</button>
                 <button type="submit">Continue</button>
             </div>
@@ -526,7 +526,7 @@ async function deleteLlmResearch(button, dialog, mirrorDialog = dialog) {
     let token;
     try {
         token = await window.requestEditToken(
-            "Enter the info-section password to delete LLM research:",
+            "Enter password to delete LLM research:",
             button.ownerDocument
         );
     } catch (error) {
@@ -693,30 +693,23 @@ function openPlotWindow(button, plotType) {
     }, { once: true });
 }
 
-function fitFigureToPlotWindow(plotWindow, figure) {
-    const layout = { ...figure.layout, autosize: true };
-    if (plotWindow.innerWidth <= 700) {
-        layout.margin = { ...layout.margin, l: 48, r: 18, t: Math.max(layout.margin?.t || 0, 75), b: 70 };
-        for (const key of ["legend", "legend2"]) {
-            if (layout[key]) layout[key] = { ...layout[key], x: 0, y: key === "legend" ? -0.18 : -0.34, xanchor: "left", yanchor: "top", orientation: "h" };
-        }
-    }
-    return { ...figure, layout };
-}
-
 function openRomaPlotWindow(button) {
     openPlotWindow(button, "roma");
 }
 
+const plotStatusStyle = `.plot-status {
+    position: absolute; top: 12px; left: 12px; z-index: 2; margin: 0; padding: 0;
+    color: #475569; font: 14px/1.4 system-ui, sans-serif; pointer-events: none;
+}`;
+
 function openMpPlotWindow(button) {
     const objectType = button.dataset.objectType;
     const objectKey = button.dataset.objectId;
-    const mobileViewport = window.matchMedia("(max-width: 700px)").matches;
-    const popupWidth = Math.round(mobileViewport ? window.screen.availWidth : Math.min(
+    const popupWidth = Math.round(Math.min(
         window.screen.availWidth * 0.8,
         window.outerWidth * 0.9
     ));
-    const popupHeight = Math.round(mobileViewport ? window.screen.availHeight : Math.min(
+    const popupHeight = Math.round(Math.min(
         window.screen.availHeight * 0.7,
         window.outerHeight * 0.8
     ));
@@ -727,19 +720,16 @@ function openMpPlotWindow(button) {
     const plotWindow = window.open(
         "",
         `mp-plot-${objectType}-${objectKey}`,
-        mobileViewport
-            ? undefined
-            : `popup=yes,width=${popupWidth},height=${popupHeight},left=${popupLeft},top=${popupTop},resizable=yes,scrollbars=yes`
+        `popup=yes,width=${popupWidth},height=${popupHeight},left=${popupLeft},top=${popupTop},resizable=yes,scrollbars=yes`
     );
     if (!plotWindow) return;
 
     plotWindow.document.open();
     plotWindow.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <style>html,body{width:100%;height:100%;min-height:100vh;min-height:100dvh;margin:0}body{overflow:hidden}
-        #mp-plot{position:absolute;inset:0;width:100%;height:100%;height:100dvh}
-        #mp-plot-status{position:relative;z-index:2;width:max-content;max-width:calc(100% - 24px);box-sizing:border-box;padding:12px;background:#fff;border:1px solid #cbd5e1;border-radius:6px}</style>
-        </head><body><div id="mp-plot-status">Loading MP plot…</div>
+        <style>html,body{width:100%;height:100%;margin:0}body{overflow:hidden}
+        #mp-plot{width:100%;height:100%}${plotStatusStyle}</style>
+        </head><body><div id="mp-plot-status" class="plot-status" role="status">Loading MP plot…</div>
         <div id="mp-plot"></div></body></html>`);
     plotWindow.document.close();
     plotWindow.document.title = `MP plot — ${objectKey}`;
@@ -757,8 +747,12 @@ function openMpPlotWindow(button) {
             if (!response.ok) throw new Error(result.error || "Could not load MP plot.");
 
             const graph = plotWindow.document.getElementById("mp-plot");
-            const figure = fitFigureToPlotWindow(plotWindow, result.figure);
-            await plotWindow.Plotly.react(graph, figure.data, figure.layout, { responsive: true });
+            await plotWindow.Plotly.react(
+                graph,
+                result.figure.data,
+                result.figure.layout,
+                { responsive: true }
+            );
             const resizePlot = () => plotWindow.Plotly.Plots.resize(graph);
             const resizeObserver = new plotWindow.ResizeObserver(() => {
                 plotWindow.requestAnimationFrame(resizePlot);
@@ -810,8 +804,8 @@ function openMvPlotWindow(button) {
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>MV plot — ${code}</title>
         <style>html,body{width:100%;height:100%;margin:0}body{overflow:hidden}
-        #mv-plot{width:100%;height:100%}</style>
-        </head><body><div id="mv-plot-status" style="padding:12px">Loading MV plot…</div>
+        #mv-plot{width:100%;height:100%}${plotStatusStyle}</style>
+        </head><body><div id="mv-plot-status" class="plot-status" role="status">Loading MV plot…</div>
         <div id="mv-plot"></div></body></html>`);
     plotWindow.document.close();
 
@@ -865,8 +859,8 @@ function openFhPlotWindow(button) {
     plotWindow.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>FH plot — ${plotKey}</title>
-        <style>html,body{width:100%;height:100%;margin:0}body{overflow:hidden}#fh-plot{width:100%;height:100%}</style>
-        </head><body><div id="fh-plot-status" style="padding:12px">Loading FH plot…</div><div id="fh-plot"></div></body></html>`);
+        <style>html,body{width:100%;height:100%;margin:0}body{overflow:hidden}#fh-plot{width:100%;height:100%}${plotStatusStyle}</style>
+        </head><body><div id="fh-plot-status" class="plot-status" role="status">Loading FH plot…</div><div id="fh-plot"></div></body></html>`);
     plotWindow.document.close();
     const plotlyScript = plotWindow.document.createElement("script");
     plotlyScript.src = new URL("/plotly.min.js", location.origin).href;
@@ -1255,7 +1249,7 @@ document.addEventListener("DOMContentLoaded", () => {
         button.addEventListener("click", async () => {
             let token;
             try {
-                token = await window.requestEditToken("Enter the info-section password to delete this news article:");
+                token = await window.requestEditToken("Enter password to delete this news article:");
             } catch (error) {
                 alert(error.message || "Password check failed.");
                 return;

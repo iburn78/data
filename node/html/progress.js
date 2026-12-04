@@ -2,9 +2,9 @@
     let activeOperations = 0;
     let status;
 
-    window.requestEditToken = async (label = "Enter the info-section password to continue:", ownerDocument = document) => {
+    window.requestEditToken = async (label = "Enter password to continue:", ownerDocument = document) => {
         const dialog = ownerDocument.createElement("dialog");
-        dialog.className = "deletion-password-dialog";
+        dialog.className = "password-dialog";
         const form = ownerDocument.createElement("form");
         const prompt = ownerDocument.createElement("label");
         const input = ownerDocument.createElement("input");
@@ -16,7 +16,7 @@
         input.type = "password";
         input.autocomplete = "current-password";
         input.required = true;
-        actions.className = "deletion-password-actions";
+        actions.className = "password-dialog-actions";
         cancel.type = "button";
         cancel.textContent = "Cancel";
         submit.type = "submit";

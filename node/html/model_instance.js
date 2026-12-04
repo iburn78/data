@@ -13,12 +13,12 @@ if (typeof window.showPythonProgress !== "function") {
 
 function requestDeletionPassword() {
     const dialog = document.createElement("dialog");
-    dialog.className = "deletion-password-dialog";
+    dialog.className = "password-dialog";
     dialog.innerHTML = `
         <form>
-            <label for="deletion-password">Enter the info-section password to confirm deletion:</label>
+            <label for="deletion-password">Enter password to confirm deletion:</label>
             <input id="deletion-password" type="password" autocomplete="current-password" required>
-            <div class="deletion-password-actions">
+            <div class="password-dialog-actions">
                 <button type="button" data-cancel>Cancel</button>
                 <button type="submit">Continue</button>
             </div>
@@ -97,12 +97,12 @@ document.querySelectorAll(".model-instance-update-button").forEach(button => {
 
 function requestClassificationPassword() {
     const dialog = document.createElement("dialog");
-    dialog.className = "deletion-password-dialog";
+    dialog.className = "password-dialog";
     dialog.innerHTML = `
         <form>
-            <label for="classification-password">Enter the info-section password to reassign classification:</label>
+            <label for="classification-password">Enter password to reassign classification:</label>
             <input id="classification-password" type="password" autocomplete="current-password" required>
-            <div class="deletion-password-actions">
+            <div class="password-dialog-actions">
                 <button type="button" data-cancel>Cancel</button>
                 <button type="submit">Continue</button>
             </div>

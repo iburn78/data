@@ -533,6 +533,49 @@ body {
     color: #a32626;
 }
 
+.password-dialog {
+    box-sizing: border-box;
+    width: min(520px, calc(100vw - 48px));
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 20px;
+    color: #1f2937;
+    box-shadow: 0 12px 36px #0004;
+}
+
+.password-dialog::backdrop {
+    background: #0006;
+}
+
+.password-dialog form {
+    display: grid;
+    gap: 14px;
+}
+
+.password-dialog label {
+    font-weight: 600;
+}
+
+.password-dialog input {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 8px;
+    font: inherit;
+}
+
+.password-dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.password-dialog-actions button {
+    box-sizing: border-box;
+    width: 110px;
+    padding: 5px 10px;
+    cursor: pointer;
+}
+
 @keyframes python-progress-motion {
     from { transform: translateX(-110%); }
     to { transform: translateX(300%); }

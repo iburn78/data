@@ -142,7 +142,7 @@ function recordPasswordFailure(key, now = Date.now()) {
 
 function requireEditToken(req, res) {
     if (consumeEditToken(req.body?.token)) return true;
-    res.status(401).json({ ok: false, error: "Enter the info-section password to continue." });
+    res.status(401).json({ ok: false, error: "Enter password to continue." });
     return false;
 }
 
@@ -411,7 +411,7 @@ app.post("/api/reassign-classification", async (req, res) => {
         return res.status(400).json({ ok: false, error: "Only Profiles and Segments can be reclassified." });
     }
     if (!consumeEditToken(token)) {
-        return res.status(401).json({ ok: false, error: "Enter the info-section password to reassign classification." });
+        return res.status(401).json({ ok: false, error: "Enter password to reassign classification." });
     }
 
     const updateKey = JSON.stringify([objectType, objectId]);
@@ -453,7 +453,7 @@ app.post("/api/delete-instance", async (req, res) => {
     if (!consumeEditToken(token)) {
         return res.status(401).json({
             ok: false,
-            error: "Enter the info-section password to confirm deletion.",
+            error: "Enter password to confirm deletion.",
         });
     }
 

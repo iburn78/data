@@ -1148,7 +1148,7 @@ async function getPublicCompanyProfile(query) {
     const list = document.getElementById("file-list");
     let token;
     try {
-        token = await window.requestEditToken("Enter the info-section password to create a profile:");
+        token = await window.requestEditToken("Enter password to create a profile:");
     } catch (error) {
         list.replaceChildren();
         const message = document.createElement("div");
