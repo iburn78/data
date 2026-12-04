@@ -940,7 +940,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 researchLink = document.createElement("button");
                 researchLink.className = "llm-research-link";
                 researchLink.type = "button";
-                researchLink.textContent = "LLM Research (l)";
+                researchLink.textContent = "Research (l)";
                 researchLink.setAttribute("aria-haspopup", "dialog");
                 researchRow.appendChild(researchLink);
             }
@@ -1093,7 +1093,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const hasResearch = Boolean(markdown?.textContent.trim())
             && !markdown.querySelector(".llm-research-missing");
         button.classList.toggle("llm-research-missing", !hasResearch);
-        button.textContent = "LLM Research (l)";
+        button.textContent = "Research (l)";
 
         button.addEventListener("click", () => openLlmResearchWindow(dialog));
         dialog.querySelector(".llm-research-close")?.addEventListener("click", () => dialog.close());
