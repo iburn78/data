@@ -140,6 +140,13 @@ function runPython(python, script, input, label = "Python task") {
                 return;
             }
 
+            if (code !== 0 || result?.ok === false) {
+                console.error(
+                    `${label} failed${code === 0 ? "" : ` (exit ${code})`}:`,
+                    result?.error || "Python task returned an unsuccessful result."
+                );
+            }
+
             settled = true;
             resolve({ code, result });
         });
