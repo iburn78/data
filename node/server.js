@@ -3,7 +3,6 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const { isIP } = require("net");
-const { execFile } = require("child_process");
 const { runPython, getPythonProgress } = require("./python_runner");
 
 const PYTHON = path.join(
@@ -157,13 +156,7 @@ const config =
 
 const ROOT = path.join(__dirname, "..");
 const BUILD_ROOT = path.join(ROOT, "build");
-const PROJECTS_ROOT = path.resolve(__dirname, "../..");
-const PYTHON_ENV = {
-    ...process.env,
-    PYTHONIOENCODING: "utf-8",
-    PYTHONUTF8: "1",
-    PYTHONPATH: [PROJECTS_ROOT, process.env.PYTHONPATH].filter(Boolean).join(path.delimiter),
-};
+const SERVER_TASK_SCRIPT = path.join(__dirname, "../../build/tools/server_tasks.py");
 
 // Profile and segment PNGs are generated in the sibling financials project.
 // Serve only named PNG files from that directory for report HTML.
@@ -204,30 +197,20 @@ app.use("/build", (req, res, next) => {
 
 // Serve Plotly's browser bundle from the same Python environment used by the API.
 app.get("/plotly.min.js", (req, res) => {
-    execFile(PYTHON, [
-        "-c",
-        "import plotly, pathlib; print(pathlib.Path(plotly.__file__).parent / 'package_data' / 'plotly.min.js')",
-    ], {
-        encoding: "utf8",
-        cwd: PROJECTS_ROOT,
-        env: PYTHON_ENV,
-    }, (error, stdout, stderr) => {
-        if (error) {
-            console.error("Could not locate the Plotly browser bundle:", stderr || error.message);
-            return res.status(500).type("text/plain").send(
-                `Could not locate Plotly using ${PYTHON}: ${stderr.trim() || error.message}`
-            );
-        }
-
-        const bundlePath = stdout.trim();
-        if (!bundlePath || !fs.existsSync(bundlePath)) {
-            console.error("Plotly browser bundle is missing:", bundlePath || "Python returned an empty path");
-            return res.status(404).type("text/plain").send(
-                `Plotly is installed at ${bundlePath || "an unknown path"}, but its browser bundle plotly.min.js was not found.`
-            );
-        }
-        res.sendFile(bundlePath);
-    });
+    runServerTask(req, { action: "plotly_bundle" }, "Plotly bundle lookup")
+        .then(bundlePath => {
+            if (!bundlePath || !fs.existsSync(bundlePath)) {
+                console.error("Plotly browser bundle is missing:", bundlePath || "Python returned an empty path");
+                return res.status(404).type("text/plain").send(
+                    `Plotly is installed at ${bundlePath || "an unknown path"}, but its browser bundle plotly.min.js was not found.`
+                );
+            }
+            res.sendFile(bundlePath);
+        })
+        .catch(error => {
+            console.error("Could not locate the Plotly browser bundle:", error);
+            res.status(500).type("text/plain").send("Could not locate the Plotly browser bundle.");
+        });
 });
 
 const DIRS = {
@@ -235,7 +218,6 @@ const DIRS = {
     components: path.join(ROOT, "build", "components"),
     valuechains: path.join(ROOT, "build", "valuechains"),
 };
-const MANUAL_PATH = path.join(__dirname, "../../build/analysis/manual.md");
 const CLASSIFICATION_STRUCTURE_FILE = path.join(
     __dirname,
     "../../build/dataset/refs/classification_structure.json"
@@ -263,7 +245,7 @@ function profileJsonSignature() {
         .join("|");
 }
 
-function loadProfilePlotData() {
+function loadProfilePlotData(req) {
     const signature = profileJsonSignature();
     if (profilePlotCache.signature === signature && profilePlotCache.payload) {
         return Promise.resolve(profilePlotCache.payload);
@@ -272,27 +254,11 @@ function loadProfilePlotData() {
         return profilePlotRequest.promise;
     }
 
-    const script = path.join(__dirname, "../../build/analysis/mp_plot.py");
-    const promise = new Promise((resolve, reject) => {
-        execFile(PYTHON, [script, "--json"], {
-            encoding: "utf8",
-            maxBuffer: 4 * 1024 * 1024,
-            cwd: PROJECTS_ROOT,
-            env: PYTHON_ENV,
-        }, (error, stdout, stderr) => {
-            if (error) {
-                reject(new Error(stderr || error.message));
-                return;
-            }
-            try {
-                const payload = JSON.parse(stdout);
-                profilePlotCache = { signature, payload };
-                resolve(payload);
-            } catch (parseError) {
-                reject(parseError);
-            }
+    const promise = runServerTask(req, { action: "profile_plot" }, "profile plot data")
+        .then(payload => {
+            profilePlotCache = { signature, payload };
+            return payload;
         });
-    });
     profilePlotRequest = { signature, promise };
     promise.finally(() => {
         if (profilePlotRequest?.promise === promise) profilePlotRequest = null;
@@ -311,6 +277,14 @@ function runPythonRequest(req, script, input, label) {
         { ...input, progressId: req.body?.progressId },
         label
     );
+}
+
+async function runServerTask(req, input, label) {
+    const { code, result } = await runPythonRequest(req, SERVER_TASK_SCRIPT, input, label);
+    if (code !== 0 || !result?.ok) {
+        throw new Error(result?.error || `${label} failed.`);
+    }
+    return result.value;
 }
 
 app.get("/api/python-progress/:id", (req, res) => {
@@ -653,57 +627,26 @@ app.get("/api/tag-index", (req, res) => {
 });
 
 app.get("/api/search-help", (req, res) => {
-    const projectsRoot = path.resolve(__dirname, "../..");
-    const pythonCode = [
-        "import sys",
-        "sys.path.insert(0, sys.argv[1])",
-        "from build.models.settings import show_in_search",
-        "print(show_in_search)",
-    ].join("; ");
-
-    execFile(PYTHON, ["-c", pythonCode, projectsRoot], {
-        encoding: "utf8",
-        cwd: PROJECTS_ROOT,
-        env: PYTHON_ENV,
-    }, (error, stdout, stderr) => {
-        if (error) {
-            console.error("Could not load search tips:", stderr || error.message);
-            return res.status(500).json({ error: "Could not load search tips." });
-        }
-        res.json({ text: stdout.trimEnd() });
-    });
+    runServerTask(req, { action: "search_help" }, "search help")
+        .then(text => res.json({ text }))
+        .catch(error => {
+            console.error("Could not load search tips:", error);
+            res.status(500).json({ error: "Could not load search tips." });
+        });
 });
 
 app.get("/api/list-scopes", (req, res) => {
-    const projectsRoot = path.resolve(__dirname, "../..");
-    const pythonCode = [
-        "import json, sys",
-        "sys.path.insert(0, sys.argv[1])",
-        "from build.models.settings import PROFILE_LIST_SCOPES, COMPONENT_LIST_SCOPES, VALUECHAIN_LIST_SCOPES",
-        "print(json.dumps({'profiles': PROFILE_LIST_SCOPES, 'components': COMPONENT_LIST_SCOPES, 'valuechains': VALUECHAIN_LIST_SCOPES}, ensure_ascii=False))",
-    ].join("; ");
-
-    execFile(PYTHON, ["-c", pythonCode, projectsRoot], {
-        encoding: "utf8",
-        cwd: PROJECTS_ROOT,
-        env: PYTHON_ENV,
-    }, (error, stdout, stderr) => {
-        if (error) {
-            console.error("Could not load model list scopes:", stderr || error.message);
-            return res.status(500).json({ error: "Could not load model list scopes." });
-        }
-        try {
-            res.json({ scopes: JSON.parse(stdout) });
-        } catch (parseError) {
-            console.error("Could not parse model list scopes:", parseError);
-            res.status(500).json({ error: "Could not parse model list scopes." });
-        }
-    });
+    runServerTask(req, { action: "list_scopes" }, "model list scopes")
+        .then(scopes => res.json({ scopes }))
+        .catch(error => {
+            console.error("Could not load model list scopes:", error);
+            res.status(500).json({ error: "Could not load model list scopes." });
+        });
 });
 
 app.get("/api/profile-plot", async (req, res) => {
     try {
-        res.json(await loadProfilePlotData());
+        res.json(await loadProfilePlotData(req));
     } catch (error) {
         console.error("Could not prepare profile plot data:", error);
         res.status(500).json({ error: "Could not prepare profile plot data." });
@@ -774,24 +717,12 @@ app.get("/api/collection-plot", (req, res) => {
     if (!["Component", "ValueChain"].includes(type)) {
         return res.status(400).json({ error: "A Component or ValueChain type is required." });
     }
-    const script = path.join(__dirname, "../../build/analysis/mp_plot.py");
-    execFile(PYTHON, [script, "--collection-json", type], {
-        encoding: "utf8",
-        maxBuffer: 8 * 1024 * 1024,
-        cwd: PROJECTS_ROOT,
-        env: PYTHON_ENV,
-    }, (error, stdout, stderr) => {
-        if (error) {
-            console.error(`Could not prepare ${type.toLowerCase()} plot data:`, stderr || error);
-            return res.status(500).json({ error: `Could not prepare ${type.toLowerCase()} plot data.` });
-        }
-        try {
-            res.json(JSON.parse(stdout));
-        } catch (parseError) {
-            console.error(`Could not parse ${type.toLowerCase()} plot data:`, parseError);
-            res.status(500).json({ error: `Could not parse ${type.toLowerCase()} plot data.` });
-        }
-    });
+    runServerTask(req, { action: "collection_plot", type }, `${type} plot data`)
+        .then(payload => res.json(payload))
+        .catch(error => {
+            console.error(`Could not prepare ${type.toLowerCase()} plot data:`, error);
+            res.status(500).json({ error: `Could not prepare ${type.toLowerCase()} plot data.` });
+        });
 });
 
 app.get("/api/mp-plot", (req, res) => {
@@ -800,24 +731,12 @@ app.get("/api/mp-plot", (req, res) => {
         return res.status(400).json({ error: "A Component or ValueChain type and key are required." });
     }
 
-    const script = path.join(__dirname, "../../build/analysis/mp_plot.py");
-    execFile(PYTHON, [script, "--figure", type, key], {
-        encoding: "utf8",
-        maxBuffer: 8 * 1024 * 1024,
-        cwd: PROJECTS_ROOT,
-        env: PYTHON_ENV,
-    }, (error, stdout, stderr) => {
-        if (error) {
-            console.error("Could not create MP plot:", stderr || error);
-            return res.status(500).json({ error: "Could not create MP plot." });
-        }
-        try {
-            res.json({ figure: JSON.parse(stdout) });
-        } catch (parseError) {
-            console.error("Could not read MP plot output:", parseError);
-            res.status(500).json({ error: "Could not read MP plot output." });
-        }
-    });
+    runServerTask(req, { action: "mp_plot", type, key }, "MP plot")
+        .then(figure => res.json({ figure }))
+        .catch(error => {
+            console.error("Could not create MP plot:", error);
+            res.status(500).json({ error: "Could not create MP plot." });
+        });
 });
 
 app.get("/api/mv-plot", (req, res) => {
@@ -826,24 +745,12 @@ app.get("/api/mv-plot", (req, res) => {
         return res.status(400).json({ error: "A six-digit company code is required." });
     }
 
-    const script = path.join(__dirname, "../../build/analysis/mv_plot.py");
-    execFile(PYTHON, [script, "--figure", code], {
-        encoding: "utf8",
-        maxBuffer: 8 * 1024 * 1024,
-        cwd: PROJECTS_ROOT,
-        env: PYTHON_ENV,
-    }, (error, stdout, stderr) => {
-        if (error) {
-            console.error("Could not create MV plot:", stderr || error);
-            return res.status(500).json({ error: "Could not create MV plot." });
-        }
-        try {
-            res.json({ figure: JSON.parse(stdout) });
-        } catch (parseError) {
-            console.error("Could not read MV plot output:", parseError);
-            res.status(500).json({ error: "Could not read MV plot output." });
-        }
-    });
+    runServerTask(req, { action: "mv_plot", code }, "MV plot")
+        .then(figure => res.json({ figure }))
+        .catch(error => {
+            console.error("Could not create MV plot:", error);
+            res.status(500).json({ error: "Could not create MV plot." });
+        });
 });
 
 app.get("/api/fh-plot", (req, res) => {
@@ -853,47 +760,22 @@ app.get("/api/fh-plot", (req, res) => {
     if (hasCode === hasComponent) {
         return res.status(400).json({ error: "Provide either a six-digit company code or a component key." });
     }
-    const script = path.join(__dirname, "../../build/analysis/fh_plot.py");
-    const args = [script, hasCode ? "--code" : "--component", hasCode ? code : component];
-    execFile(PYTHON, args, {
-        encoding: "utf8",
-        maxBuffer: 16 * 1024 * 1024,
-        cwd: PROJECTS_ROOT,
-        env: PYTHON_ENV,
-    }, (error, stdout, stderr) => {
-        if (error) {
-            console.error("Could not create FH plot:", stderr || error);
-            return res.status(500).json({ error: "Could not create FH plot." });
-        }
-        try {
-            res.json({ figure: JSON.parse(stdout) });
-        } catch (parseError) {
-            console.error("Could not read FH plot output:", parseError);
-            res.status(500).json({ error: "Could not read FH plot output." });
-        }
-    });
+    const input = hasCode ? { action: "fh_plot", code } : { action: "fh_plot", component };
+    runServerTask(req, input, "FH plot")
+        .then(figure => res.json({ figure }))
+        .catch(error => {
+            console.error("Could not create FH plot:", error);
+            res.status(500).json({ error: "Could not create FH plot." });
+        });
 });
 
 app.get("/api/manual", (req, res) => {
-    const renderMarkdown = [
-        "from pathlib import Path",
-        "from markdown_it import MarkdownIt",
-        "import sys",
-        "print(MarkdownIt('default').enable('table').render(Path(sys.argv[1]).read_text(encoding='utf-8')))"
-    ].join("; ");
-
-    execFile(PYTHON, ["-c", renderMarkdown, MANUAL_PATH], {
-        encoding: "utf8",
-        maxBuffer: 2 * 1024 * 1024,
-        cwd: PROJECTS_ROOT,
-        env: PYTHON_ENV,
-    }, (error, stdout, stderr) => {
-        if (error) {
-            console.error("Could not render manual:", stderr || error);
-            return res.status(500).type("text/plain").send("Could not load the manual.");
-        }
-        res.type("html").send(stdout);
-    });
+    runServerTask(req, { action: "manual" }, "manual rendering")
+        .then(html => res.type("html").send(html))
+        .catch(error => {
+            console.error("Could not render manual:", error);
+            res.status(500).type("text/plain").send("Could not load the manual.");
+        });
 });
 
 app.get("/api/classification-map", (req, res) => {

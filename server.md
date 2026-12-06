@@ -5,7 +5,7 @@ This Mac runs two local websites behind Cloudflare Tunnel:
 - `quarterlyperf.com` and `www.quarterlyperf.com` → Node on `127.0.0.1:3000`
 - `issuetracker.info` and `www.issuetracker.info` → Apache on port `80`, which proxies to Gunicorn on `127.0.0.1:8001`
 
-Cloudflare Tunnel starts at system boot. Node and Gunicorn are user LaunchAgents and start when Andy logs in. Apache is a separate system service.
+Cloudflare Tunnel starts at system boot. Node and Gunicorn are user LaunchAgents and can start when Andy logs in if enabled. Apache is a separate system service.
 
 ## Service overview
 
@@ -13,7 +13,7 @@ Cloudflare Tunnel starts at system boot. Node and Gunicorn are user LaunchAgents
 |---|---|---|---|---|
 | Apache (`httpd`) | Receives IssueTracker requests on port 80; proxies to Gunicorn | `apachectl` (manual system service) | `/private/var/log/apache2/access_log`, `/private/var/log/apache2/error_log` | Running; PID file is `/private/var/run/httpd.pid` |
 | Gunicorn | Runs the IssueTracker Django app on `127.0.0.1:8001` | LaunchAgent `com.andy.issuetracker.gunicorn` | `~/Library/Logs/issuetracker-gunicorn.log`, `~/Library/Logs/issuetracker-gunicorn-error.log` | Running |
-| Node.js | Runs Quarterly Performance on `127.0.0.1:3000` | LaunchAgent `com.andy.quarterlyperf.node` | `~/Library/Logs/quarterlyperf-node.log`, `~/Library/Logs/quarterlyperf-node-error.log` | Running under LaunchAgent; listener verified after restart |
+| Node.js | Runs Quarterly Performance on `127.0.0.1:3000` | LaunchAgent `com.andy.quarterlyperf.node` | `~/Library/Logs/quarterlyperf-node.log` (stdout and stderr) | Check with `launchctl print` |
 | Cloudflare Tunnel | Publishes the configured hostnames | LaunchDaemon `com.cloudflare.cloudflared` | `/Library/Logs/com.cloudflare.cloudflared.out.log`, `/Library/Logs/com.cloudflare.cloudflared.err.log` | Running |
 
 To check listeners:
@@ -26,7 +26,7 @@ lsof -nP -iTCP:3000 -sTCP:LISTEN
 
 ## Node.js / Quarterly Performance
 
-The LaunchAgent runs `/opt/homebrew/bin/node /Users/andy/projects/data/node/server.js` from `/Users/andy/projects/data/node`. It starts at user login and keeps the server running. The server binds to `127.0.0.1:3000`; Cloudflare Tunnel connects to it locally.
+The LaunchAgent runs `/opt/homebrew/bin/node /Users/andy/projects/data/node/server.js` from `/Users/andy/projects/data/node`. `start-server.sh` opts in to starting at future logins and keeps the server running. `stop-server.sh` opts out persistently and stops it. The server binds to `127.0.0.1:3000`; Cloudflare Tunnel connects to it locally.
 
 ### Restart Node
 
@@ -38,15 +38,15 @@ Run this from Terminal whenever you want to restart Node:
 
 This uses `launchctl kickstart -k` to restart the managed job. The LaunchAgent must be loaded (normally it is loaded automatically at login).
 
-### Start, stop, and view errors
+### Start, stop, and view logs
 
 ```bash
 ~/projects/data/node/start-server.sh
 ~/projects/data/node/stop-server.sh
-~/projects/data/node/show-error-logs.sh
+~/projects/data/node/show-logs.sh
 ```
 
-`start-server.sh` loads the installed LaunchAgent if needed. Its `RunAtLoad` and `KeepAlive` settings remain enabled, so it starts again at future logins and is relaunched if it exits. `stop-server.sh` unloads it for the current login session; it will start again at the next login. `show-error-logs.sh` opens the Node error log in Vim. Press `:q` and Enter to close Vim.
+`start-server.sh` installs the workspace LaunchAgent plist, enables the job, and starts it. `RunAtLoad` and `KeepAlive` then make it start at future logins and relaunch it if it exits. `stop-server.sh` persistently disables the job and stops it, including after reboot and login. Run `start-server.sh` again to opt back in. `show-logs.sh` follows the latest 100 lines from the merged log; press Control-C to stop following.
 
 ### Node status, start, and stop
 
@@ -56,14 +56,15 @@ launchctl kickstart gui/$(id -u)/com.andy.quarterlyperf.node
 launchctl bootout gui/$(id -u)/com.andy.quarterlyperf.node
 ```
 
-`kickstart` starts the loaded job if it is stopped. `bootout` stops and unloads it for the current login session. Since its plist remains in `~/Library/LaunchAgents`, it will load again at the next login. To disable automatic startup, unload it and move or remove that plist.
+`kickstart` starts the loaded job if it is stopped. `bootout` stops and unloads it for the current login session. The scripts also use `launchctl disable` / `enable` to persist whether the job should load at later logins.
 
 ### Node logs
 
 ```bash
-tail -f ~/Library/Logs/quarterlyperf-node.log
-tail -f ~/Library/Logs/quarterlyperf-node-error.log
+~/projects/data/node/show-logs.sh
 ```
+
+**Rule for future `server.js` changes:** start Python through `python_runner.js` / `runPythonRequest`, send request data as JSON on stdin, and return the JSON result on file descriptor 3. Do not pass request data as command-line arguments or parse stdout as the result. Python stdout and stderr return to Node and are written to the corresponding Node log stream; ordinary `print()` output is log/progress text and cannot corrupt the response consumed by Node.
 
 ### Node LaunchAgent files
 
@@ -71,7 +72,7 @@ tail -f ~/Library/Logs/quarterlyperf-node-error.log
 - Workspace copy: `/Users/andy/projects/data/node/deploy/com.andy.quarterlyperf.node.plist`
 - Restart helper: `~/projects/data/node/restart-server.sh`
 
-Installed at `~/Library/LaunchAgents/com.andy.quarterlyperf.node.plist` and bootstrapped. Later logins load it automatically.
+Installed at `~/Library/LaunchAgents/com.andy.quarterlyperf.node.plist` by `start-server.sh`. Later logins load it only while enabled.
 
 ## Apache / IssueTracker front end
 
@@ -152,4 +153,4 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.andy.quarterlyperf.n
 launchctl kickstart gui/$(id -u)/com.andy.quarterlyperf.node
 ```
 
-After installation, macOS loads it on each login. The Mac must be on and Andy must log in for Node and Gunicorn to run; Cloudflare Tunnel starts at boot. The four services therefore come online at different stages.
+After `start-server.sh` enables the job, macOS loads it on each login. The Mac must be on and Andy must log in for this user LaunchAgent to run; it is not a pre-login system daemon. Cloudflare Tunnel starts at boot.
