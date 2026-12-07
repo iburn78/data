@@ -2,11 +2,13 @@ let currentSection = "";
 let currentItems = [];
 let lastTagSearchQuery = "";
 let listPlotLoadId = 0;
+let listPlotSection = "";
 let qpMarketPlotLoadId = 0;
 let plotlyLoadPromise = null;
 let manualLoadId = 0;
 let searchHelpRequest = 0;
 let listScopes = null;
+let categorizations = null;
 const expandedScopes = new Map();
 
 const HANGUL_INITIALS = [
@@ -154,6 +156,26 @@ function hideQPMarketPlot() {
     document.getElementById("qp-market-plot").hidden = true;
 }
 
+async function loadCategorizations() {
+    if (categorizations) return categorizations;
+    const response = await fetch("/api/categorizations");
+    if (!response.ok) throw new Error("Could not load classification options.");
+    const payload = await response.json();
+    categorizations = payload.categorizations || [];
+    return categorizations;
+}
+
+function setSelectOptions(select, options, selected) {
+    const previous = selected || select.value;
+    select.replaceChildren(...options.map(value => {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = value;
+        return option;
+    }));
+    select.value = options.includes(previous) ? previous : (options[0] || "");
+}
+
 async function showQPMarketPlot() {
     const loadId = ++qpMarketPlotLoadId;
     const section = document.getElementById("qp-market-plot");
@@ -165,8 +187,12 @@ async function showQPMarketPlot() {
 
     try {
         const model = document.getElementById("qp-model-select").value;
+        const categorizationOptions = await loadCategorizations();
+        const categorizationSelect = document.getElementById("qp-categorization-select");
+        setSelectOptions(categorizationSelect, categorizationOptions);
+        const categorization = categorizationSelect.value;
         const category = document.getElementById("qp-category-select").value;
-        const query = new URLSearchParams({ model, category });
+        const query = new URLSearchParams({ model, category, categorization });
         const [Plotly, response] = await Promise.all([
             loadPlotly(),
             fetch(`/api/qp-market-plot?${query}`),
@@ -266,6 +292,7 @@ async function showQPMarketPlot() {
 }
 
 document.getElementById("qp-model-select").addEventListener("change", showQPMarketPlot);
+document.getElementById("qp-categorization-select").addEventListener("change", showQPMarketPlot);
 document.getElementById("qp-category-select").addEventListener("change", showQPMarketPlot);
 
 function loadPlotly() {
@@ -285,7 +312,7 @@ function loadPlotly() {
     return plotlyLoadPromise;
 }
 
-async function showListPlot(section) {
+async function showListPlot(section, selectedCategorization) {
     const configs = {
         profiles: {
             endpoint: "/api/profile-plot",
@@ -305,6 +332,7 @@ async function showListPlot(section) {
     };
     const config = configs[section];
     if (!config) return;
+    listPlotSection = section;
     const loadId = ++listPlotLoadId;
     const plotPanel = document.getElementById("model-list-plot");
     const plot = document.getElementById("model-list-plot-chart");
@@ -324,11 +352,15 @@ async function showListPlot(section) {
         const {
             points,
             category_colors: colors,
+            categorizations: availableCategorizations,
             per_bound: perBound,
             opmargin_bound: opmarginBound,
             plot_style: plotStyle,
         } = payload;
         if (loadId !== listPlotLoadId || plotPanel.hidden) return;
+        const categorizationSelect = document.getElementById("model-list-categorization-select");
+        setSelectOptions(categorizationSelect, availableCategorizations || [], selectedCategorization);
+        const categorization = categorizationSelect.value;
 
         const maxObservedMargin = Math.max(
             0,
@@ -338,9 +370,14 @@ async function showListPlot(section) {
             ? Math.min(opmarginBound, maxObservedMargin * 1.05)
             : opmarginBound;
 
-        const traces = ["A", "B", "C", "D"].map(category => {
-            const categoryPoints = points.filter(point => point.category === category);
-            const initialVisibility = category === "D" ? "legendonly" : true;
+        const grades = [...new Set(points.map(point =>
+            (point.categorizations || {})[categorization]
+        ).filter(grade => /^[A-Z]$/.test(grade)))].sort();
+        const traces = grades.map(category => {
+            const categoryPoints = points.filter(point =>
+                (point.categorizations || {})[categorization] === category
+            );
+            const initialVisibility = category >= "D" ? "legendonly" : true;
             const markerTrace = {
                 type: "scatter",
                 mode: "markers",
@@ -424,6 +461,10 @@ async function showListPlot(section) {
         plot.textContent = error.message || `Could not load ${config.loadingLabel} plot.`;
     }
 }
+
+document.getElementById("model-list-categorization-select").addEventListener("change", event => {
+    if (listPlotSection) showListPlot(listPlotSection, event.currentTarget.value);
+});
 
 // Use Unicode NFC followed by JavaScript's locale-independent UTF-16 order,
 // with the original spelling as a deterministic tie-breaker.

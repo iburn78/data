@@ -728,8 +728,13 @@ function openMpPlotWindow(button) {
     plotWindow.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <style>html,body{width:100%;height:100%;margin:0}body{overflow:hidden}
-        #mp-plot{width:100%;height:100%}${plotStatusStyle}</style>
-        </head><body><div id="mp-plot-status" class="plot-status" role="status">Loading MP plot…</div>
+        body{display:flex;flex-direction:column}
+        .mp-controls{padding:8px 12px;font:14px Arial,sans-serif}
+        .mp-controls select{margin-left:8px;padding:4px 8px}
+        #mp-plot{width:100%;height:calc(100% - 42px)}${plotStatusStyle}</style>
+        </head><body><div class="mp-controls"><label for="mp-categorization">Classification</label>
+        <select id="mp-categorization"></select></div>
+        <div id="mp-plot-status" class="plot-status" role="status">Loading MP plot…</div>
         <div id="mp-plot"></div></body></html>`);
     plotWindow.document.close();
     plotWindow.document.title = `MP plot — ${objectKey}`;
@@ -739,20 +744,40 @@ function openMpPlotWindow(button) {
     plotlyScript.onload = async () => {
         const status = plotWindow.document.getElementById("mp-plot-status");
         try {
-            const endpoint = new URL("/api/mp-plot", location.origin);
-            endpoint.searchParams.set("type", objectType);
-            endpoint.searchParams.set("key", objectKey);
-            const response = await fetch(endpoint);
-            const result = await response.json();
-            if (!response.ok) throw new Error(result.error || "Could not load MP plot.");
-
             const graph = plotWindow.document.getElementById("mp-plot");
-            await plotWindow.Plotly.react(
-                graph,
-                result.figure.data,
-                result.figure.layout,
-                { responsive: true }
-            );
+            const categorizationSelect = plotWindow.document.getElementById("mp-categorization");
+            let optionsLoaded = false;
+            const render = async categorization => {
+                const endpoint = new URL("/api/mp-plot", location.origin);
+                endpoint.searchParams.set("type", objectType);
+                endpoint.searchParams.set("key", objectKey);
+                if (categorization) endpoint.searchParams.set("categorization", categorization);
+                const response = await fetch(endpoint);
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.error || "Could not load MP plot.");
+                if (!optionsLoaded) {
+                    for (const name of result.categorizations || []) {
+                        const option = plotWindow.document.createElement("option");
+                        option.value = name;
+                        option.textContent = name;
+                        categorizationSelect.appendChild(option);
+                    }
+                    categorizationSelect.value = result.selected_categorization;
+                    optionsLoaded = true;
+                }
+                await plotWindow.Plotly.react(
+                    graph,
+                    result.figure.data,
+                    result.figure.layout,
+                    { responsive: true }
+                );
+            };
+            categorizationSelect.addEventListener("change", () => {
+                render(categorizationSelect.value).catch(error => {
+                    status.textContent = error.message || "Could not load MP plot.";
+                });
+            });
+            await render("");
             const resizePlot = () => plotWindow.Plotly.Plots.resize(graph);
             const resizeObserver = new plotWindow.ResizeObserver(() => {
                 plotWindow.requestAnimationFrame(resizePlot);

@@ -653,8 +653,18 @@ app.get("/api/profile-plot", async (req, res) => {
     }
 });
 
+app.get("/api/categorizations", (req, res) => {
+    runServerTask(req, { action: "categorization_options" }, "categorization options")
+        .then(categorizations => res.json({ categorizations }))
+        .catch(error => {
+            console.error("Could not load categorizations:", error);
+            res.status(500).json({ error: "Could not load categorizations." });
+        });
+});
+
 app.get("/api/qp-market-plot", (req, res) => {
     const model = req.query.model || "Profile";
+    const categorization = req.query.categorization || "Low_PER";
     const category = req.query.category || "A";
     const modelDirectories = {
         Profile: DIRS.profiles,
@@ -666,8 +676,8 @@ app.get("/api/qp-market-plot", (req, res) => {
         Component: "components",
         ValueChain: "valuechains",
     };
-    if (!Object.prototype.hasOwnProperty.call(modelDirectories, model) || !["A", "B", "C", "D"].includes(category)) {
-        return res.status(400).json({ error: "Choose a valid model and category." });
+    if (!Object.prototype.hasOwnProperty.call(modelDirectories, model) || !/^[A-Z]$/.test(category)) {
+        return res.status(400).json({ error: "Choose a valid model and grade." });
     }
 
     const amountThreshold = 25;
@@ -678,7 +688,11 @@ app.get("/api/qp-market-plot", (req, res) => {
         try {
             const data = JSON.parse(fs.readFileSync(path.join(modelDirectories[model], file), "utf8"));
             const financials = data.financials || {};
-            if (financials.assess_result?.category !== category) continue;
+            const categoryData = financials.assess_result?.category;
+            const grade = categoryData && typeof categoryData === "object"
+                ? categoryData[categorization]
+                : (categorization === "Low_PER" ? categoryData : undefined);
+            if (grade !== category) continue;
 
             const label = model === "Profile" ? data.name : data.key;
             const code = model === "Profile" ? data.code : data.key;
@@ -726,13 +740,13 @@ app.get("/api/collection-plot", (req, res) => {
 });
 
 app.get("/api/mp-plot", (req, res) => {
-    const { type, key } = req.query;
+    const { type, key, categorization } = req.query;
     if (!['Component', 'ValueChain'].includes(type) || typeof key !== "string" || !key) {
         return res.status(400).json({ error: "A Component or ValueChain type and key are required." });
     }
 
-    runServerTask(req, { action: "mp_plot", type, key }, "MP plot")
-        .then(figure => res.json({ figure }))
+    runServerTask(req, { action: "mp_plot", type, key, categorization }, "MP plot")
+        .then(result => res.json(result))
         .catch(error => {
             console.error("Could not create MP plot:", error);
             res.status(500).json({ error: "Could not create MP plot." });
