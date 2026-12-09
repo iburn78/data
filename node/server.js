@@ -158,9 +158,9 @@ const ROOT = path.join(__dirname, "..");
 const BUILD_ROOT = path.join(ROOT, "build");
 const SERVER_TASK_SCRIPT = path.join(__dirname, "../../build/tools/server_tasks.py");
 
-// Profile and segment PNGs are generated in the sibling financials project.
-// Serve only named PNG files from that directory for report HTML.
-const QP_PLOTS_ROOT = path.resolve(__dirname, "../../financials/collect/plots");
+// Profile and segment PNGs are synced into the shared data project.
+// Serve only named PNG files from the market plot directory.
+const QP_PLOTS_ROOT = path.resolve(__dirname, "../market/plots");
 app.get("/plots/:filename", (req, res, next) => {
     const { filename } = req.params;
     if (!/^[A-Za-z0-9_-]+\.png$/.test(filename)) {
@@ -662,10 +662,7 @@ app.get("/api/categorizations", (req, res) => {
         });
 });
 
-app.get("/api/qp-market-plot", (req, res) => {
-    const model = req.query.model || "Profile";
-    const categorization = req.query.categorization || "Low_PER";
-    const category = req.query.category || "A";
+function getQpMarketCandidates(model, categorization) {
     const modelDirectories = {
         Profile: DIRS.profiles,
         Component: DIRS.components,
@@ -676,48 +673,90 @@ app.get("/api/qp-market-plot", (req, res) => {
         Component: "components",
         ValueChain: "valuechains",
     };
-    if (!Object.prototype.hasOwnProperty.call(modelDirectories, model) || !/^[A-Z]$/.test(category)) {
-        return res.status(400).json({ error: "Choose a valid model and grade." });
+    if (!Object.prototype.hasOwnProperty.call(modelDirectories, model)) {
+        throw new Error("Choose a valid model.");
     }
 
-    const amountThreshold = 25;
-    const volatilityThreshold = 25;
-    const points = [];
-
+    const candidates = [];
+    const finiteNumber = value => {
+        if (value === null || value === undefined || typeof value === "boolean") return NaN;
+        const number = Number(value);
+        return Number.isFinite(number) ? number : NaN;
+    };
     for (const file of fs.readdirSync(modelDirectories[model]).filter(name => name.endsWith(".json")).sort()) {
         try {
             const data = JSON.parse(fs.readFileSync(path.join(modelDirectories[model], file), "utf8"));
             const financials = data.financials || {};
-            const categoryData = financials.assess_result?.category;
-            const grade = categoryData && typeof categoryData === "object"
-                ? categoryData[categorization]
-                : (categorization === "Low_PER" ? categoryData : undefined);
-            if (grade !== category) continue;
+            const categories = financials.category;
+            const grade = categories && typeof categories === "object"
+                ? categories[categorization]
+                : undefined;
+            if (typeof grade !== "string" || !/^[A-Z]$/.test(grade)) continue;
 
             const label = model === "Profile" ? data.name : data.key;
             const code = model === "Profile" ? data.code : data.key;
             if (!label || !code) continue;
 
             const assess = financials.assess_data || {};
-            const volatility = Number(assess.volatility?.["measure_to_base(%)"]);
-            const amount = Number(assess.amount?.["measure_to_base(%)"]);
-            const alpha = Number(assess.alpha_beta?.measure_period?.["alpha(%)"]);
+            const volatility = finiteNumber(assess.volatility?.["measure_to_base(%)"]);
+            const amount = finiteNumber(assess.amount?.["measure_to_base(%)"]);
+            const alpha = finiteNumber(assess.alpha_beta?.measure_period?.["alpha(%)"]);
             if (![volatility, amount, alpha].every(Number.isFinite)) continue;
 
             const pageFile = file.replace(/\.json$/, ".html");
             if (!fs.existsSync(path.join(modelDirectories[model], pageFile))) continue;
-            points.push({
-                label,
-                code,
-                volatility,
-                amount,
-                alpha,
-                page_url: `/build/${modelFolders[model]}/${encodeURIComponent(pageFile)}`,
+            candidates.push({
+                grade,
+                point: {
+                    label,
+                    code,
+                    volatility,
+                    amount,
+                    alpha,
+                    page_url: `/build/${modelFolders[model]}/${encodeURIComponent(pageFile)}`,
+                },
             });
         } catch (error) {
             console.error(`Could not read ${model} financials from ${file}:`, error.message);
         }
     }
+    return candidates;
+}
+
+app.get("/api/qp-market-categories", (req, res) => {
+    const model = req.query.model || "Profile";
+    const categorization = req.query.categorization;
+    if (!categorization || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(categorization)) {
+        return res.status(400).json({ error: "Choose a valid categorization." });
+    }
+    try {
+        const candidates = getQpMarketCandidates(model, categorization);
+        const categories = [...new Set(candidates.map(candidate => candidate.grade))].sort();
+        res.json({ categories });
+    } catch (error) {
+        res.status(400).json({ error: error.message });
+    }
+});
+
+app.get("/api/qp-market-plot", (req, res) => {
+    const model = req.query.model || "Profile";
+    const categorization = req.query.categorization;
+    const category = req.query.category;
+    if (!categorization || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(categorization) || !/^[A-Z]$/.test(category || "")) {
+        return res.status(400).json({ error: "Choose a valid model and grade." });
+    }
+
+    const amountThreshold = 25;
+    const volatilityThreshold = 25;
+    let candidates;
+    try {
+        candidates = getQpMarketCandidates(model, categorization);
+    } catch (error) {
+        return res.status(400).json({ error: error.message });
+    }
+    const points = candidates
+        .filter(candidate => candidate.grade === category)
+        .map(candidate => candidate.point);
 
     res.json({
         amount_threshold: amountThreshold,
@@ -740,12 +779,12 @@ app.get("/api/collection-plot", (req, res) => {
 });
 
 app.get("/api/mp-plot", (req, res) => {
-    const { type, key, categorization } = req.query;
+    const { type, key, categorization, x_axis, y_axis } = req.query;
     if (!['Component', 'ValueChain'].includes(type) || typeof key !== "string" || !key) {
         return res.status(400).json({ error: "A Component or ValueChain type and key are required." });
     }
 
-    runServerTask(req, { action: "mp_plot", type, key, categorization }, "MP plot")
+    runServerTask(req, { action: "mp_plot", type, key, categorization, x_axis, y_axis }, "MP plot")
         .then(result => res.json(result))
         .catch(error => {
             console.error("Could not create MP plot:", error);

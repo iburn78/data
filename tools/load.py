@@ -1,5 +1,7 @@
 #%% 
 from pathlib import Path
+from datetime import datetime
+from functools import lru_cache
 import os
 import pandas as pd
 
@@ -40,6 +42,31 @@ def get_prices():
 
 def get_volumes():
     return pd.read_feather(volumes_path)
+
+@lru_cache(maxsize=1)
+def load_foreign_holding_data():
+    """Load the latest FH snapshot once per process; never generate missing data."""
+    snapshots = {}
+    for path in MARKET_DIR.glob("fh_*.feather"):
+        timestamp = path.name[len("fh_"):-len(".feather")]
+        try:
+            datetime.strptime(timestamp, "%Y-%m-%d_%H%M")
+        except ValueError:
+            continue
+        snapshots[timestamp] = path
+    if not snapshots:
+        return pd.DataFrame(dtype=float), None
+
+    timestamp = max(snapshots)
+    try:
+        fh_df = pd.read_feather(snapshots[timestamp]).set_index("Date")
+    except (OSError, EOFError, ValueError):
+        return pd.DataFrame(dtype=float), None
+
+    fh_df.index = pd.to_datetime(fh_df.index, errors="coerce")
+    fh_df.columns = fh_df.columns.map(str)
+    fh_df.sort_index(inplace=True)
+    return fh_df, timestamp.replace("_", " ")
 
 def get_name(code): 
     return str(df_krx.loc[code,'Name'])

@@ -159,7 +159,7 @@ function hideQPMarketPlot() {
 async function loadCategorizations() {
     if (categorizations) return categorizations;
     const response = await fetch("/api/categorizations");
-    if (!response.ok) throw new Error("Could not load classification options.");
+    if (!response.ok) throw new Error("Could not load categorization options.");
     const payload = await response.json();
     categorizations = payload.categorizations || [];
     return categorizations;
@@ -176,7 +176,7 @@ function setSelectOptions(select, options, selected) {
     select.value = options.includes(previous) ? previous : (options[0] || "");
 }
 
-async function showQPMarketPlot() {
+async function showQPMarketPlot(refreshCategories = false) {
     const loadId = ++qpMarketPlotLoadId;
     const section = document.getElementById("qp-market-plot");
     section.hidden = false;
@@ -188,10 +188,32 @@ async function showQPMarketPlot() {
     try {
         const model = document.getElementById("qp-model-select").value;
         const categorizationOptions = await loadCategorizations();
+        if (loadId !== qpMarketPlotLoadId) return;
         const categorizationSelect = document.getElementById("qp-categorization-select");
         setSelectOptions(categorizationSelect, categorizationOptions);
         const categorization = categorizationSelect.value;
-        const category = document.getElementById("qp-category-select").value;
+        const categorySelect = document.getElementById("qp-category-select");
+        if (refreshCategories) {
+            const categoryQuery = new URLSearchParams({ model, categorization });
+            const categoryResponse = await fetch(`/api/qp-market-categories?${categoryQuery}`);
+            if (!categoryResponse.ok) throw new Error("Could not load available categories.");
+            const { categories = [] } = await categoryResponse.json();
+            if (loadId !== qpMarketPlotLoadId) return;
+            setSelectOptions(categorySelect, categories);
+            categorySelect.disabled = categories.length === 0;
+            if (categories.length === 0) {
+                const option = document.createElement("option");
+                option.value = "";
+                option.textContent = "No categories available";
+                categorySelect.appendChild(option);
+            }
+        }
+        const category = categorySelect.value;
+        if (!category) {
+            document.getElementById("qp-market-plot-chart").textContent =
+                `No models have a saved category for ${categorization}.`;
+            return;
+        }
         const query = new URLSearchParams({ model, category, categorization });
         const [Plotly, response] = await Promise.all([
             loadPlotly(),
@@ -291,9 +313,9 @@ async function showQPMarketPlot() {
     }
 }
 
-document.getElementById("qp-model-select").addEventListener("change", showQPMarketPlot);
-document.getElementById("qp-categorization-select").addEventListener("change", showQPMarketPlot);
-document.getElementById("qp-category-select").addEventListener("change", showQPMarketPlot);
+document.getElementById("qp-model-select").addEventListener("change", () => showQPMarketPlot(true));
+document.getElementById("qp-categorization-select").addEventListener("change", () => showQPMarketPlot(true));
+document.getElementById("qp-category-select").addEventListener("change", () => showQPMarketPlot(false));
 
 function loadPlotly() {
     if (window.Plotly) return Promise.resolve(window.Plotly);
@@ -353,29 +375,46 @@ async function showListPlot(section, selectedCategorization) {
             points,
             category_colors: colors,
             categorizations: availableCategorizations,
-            per_bound: perBound,
-            opmargin_bound: opmarginBound,
+            default_categorization: defaultCategorization,
+            x_axis_options: xAxisOptions,
+            y_axis_options: yAxisOptions,
+            selected_x_axis: defaultXAxis,
+            selected_y_axis: defaultYAxis,
             plot_style: plotStyle,
         } = payload;
         if (loadId !== listPlotLoadId || plotPanel.hidden) return;
         const categorizationSelect = document.getElementById("model-list-categorization-select");
-        setSelectOptions(categorizationSelect, availableCategorizations || [], selectedCategorization);
-        const categorization = categorizationSelect.value;
-
-        const maxObservedMargin = Math.max(
-            0,
-            ...points.map(point => Number(point.opmargin_ltm)).filter(Number.isFinite),
+        setSelectOptions(
+            categorizationSelect,
+            availableCategorizations || [],
+            selectedCategorization || defaultCategorization,
         );
-        const initialMarginMax = maxObservedMargin > 0
-            ? Math.min(opmarginBound, maxObservedMargin * 1.05)
-            : opmarginBound;
+        const categorization = categorizationSelect.value;
+        const xAxisSelect = document.getElementById("model-list-x-axis-select");
+        const yAxisSelect = document.getElementById("model-list-y-axis-select");
+        setSelectOptions(xAxisSelect, Object.keys(xAxisOptions || {}), xAxisSelect.value || defaultXAxis);
+        setSelectOptions(yAxisSelect, Object.keys(yAxisOptions || {}), yAxisSelect.value || defaultYAxis);
+        for (const option of xAxisSelect.options) {
+            option.textContent = xAxisOptions[option.value].select_label || xAxisOptions[option.value].label;
+        }
+        for (const option of yAxisSelect.options) {
+            option.textContent = yAxisOptions[option.value].select_label || yAxisOptions[option.value].label;
+        }
+        const xAxis = xAxisSelect.value;
+        const yAxis = yAxisSelect.value;
+        const xAxisLabel = xAxisOptions[xAxis].label;
+        const yAxisLabel = yAxisOptions[yAxis].label;
 
-        const grades = [...new Set(points.map(point =>
+        const hasSelectedAxes = point =>
+            point[xAxis] !== null && point[xAxis] !== undefined && Number.isFinite(Number(point[xAxis]))
+            && point[yAxis] !== null && point[yAxis] !== undefined && Number.isFinite(Number(point[yAxis]));
+        const grades = [...new Set(points.filter(hasSelectedAxes).map(point =>
             (point.categorizations || {})[categorization]
         ).filter(grade => /^[A-Z]$/.test(grade)))].sort();
         const traces = grades.map(category => {
             const categoryPoints = points.filter(point =>
                 (point.categorizations || {})[categorization] === category
+                && hasSelectedAxes(point)
             );
             const initialVisibility = category >= "D" ? "legendonly" : true;
             const markerTrace = {
@@ -384,13 +423,13 @@ async function showListPlot(section, selectedCategorization) {
                 name: category,
                 legendgroup: category,
                 visible: initialVisibility,
-                x: categoryPoints.map(point => point.opmargin_ltm),
-                y: categoryPoints.map(point => point.PER_ltm),
+                x: categoryPoints.map(point => point[xAxis]),
+                y: categoryPoints.map(point => point[yAxis]),
                 text: categoryPoints.map(point => point.label),
                 customdata: categoryPoints.map(point => [point.page_url, point.code]),
                 marker: { color: colors[category], size: plotStyle.marker_size, opacity: 0.85 },
                 hovertemplate: "%{text}<br>Code: %{customdata[1]}<br>"
-                    + "Operating margin: %{x:.1%}<br>PER (LTM): %{y:.2f}"
+                    + `${xAxisLabel}: %{x:.2f}${xAxisOptions[xAxis].ticksuffix || ""}<br>${yAxisLabel}: %{y:.2f}`
                     + "<extra>" + category + "</extra>",
             };
             const labelTraces = [false, true].flatMap(bold => {
@@ -403,8 +442,8 @@ async function showListPlot(section, selectedCategorization) {
                     legendgroup: category,
                     showlegend: false,
                     visible: initialVisibility,
-                    x: labelPoints.map(point => point.opmargin_ltm),
-                    y: labelPoints.map(point => point.PER_ltm),
+                    x: labelPoints.map(point => point[xAxis]),
+                    y: labelPoints.map(point => point[yAxis]),
                     text: labelPoints.map(point => point.label),
                     textposition: labelPoints.map(() => plotStyle.label_position),
                     textfont: {
@@ -427,14 +466,15 @@ async function showListPlot(section, selectedCategorization) {
             template: "plotly_white",
             margin: { t: 12, r: 8, b: 55, l: 65 },
             xaxis: {
-                title: { text: "X: Operating margin (LTM)", standoff: 14 },
-                range: [0, initialMarginMax],
-                tickformat: ".0%",
+                title: { text: `X: ${xAxisLabel}`, standoff: 14 },
+                range: xAxisOptions[xAxis].range,
+                tickformat: xAxisOptions[xAxis].tickformat,
+                ticksuffix: xAxisOptions[xAxis].ticksuffix || "",
                 automargin: true,
             },
             yaxis: {
-                title: { text: "Y: PER (LTM)", standoff: 14 },
-                range: [0, perBound],
+                title: { text: `Y: ${yAxisLabel}`, standoff: 14 },
+                range: yAxisOptions[yAxis].range,
                 automargin: true,
             },
             legend: { title: { text: "Category" }, itemclick: "toggle",
@@ -462,9 +502,20 @@ async function showListPlot(section, selectedCategorization) {
     }
 }
 
-document.getElementById("model-list-categorization-select").addEventListener("change", event => {
-    if (listPlotSection) showListPlot(listPlotSection, event.currentTarget.value);
-});
+for (const selectorId of [
+    "model-list-categorization-select",
+    "model-list-x-axis-select",
+    "model-list-y-axis-select",
+]) {
+    document.getElementById(selectorId).addEventListener("change", () => {
+        if (listPlotSection) {
+            showListPlot(
+                listPlotSection,
+                document.getElementById("model-list-categorization-select").value,
+            );
+        }
+    });
+}
 
 // Use Unicode NFC followed by JavaScript's locale-independent UTF-16 order,
 // with the original spelling as a deterministic tie-breaker.
@@ -1396,5 +1447,5 @@ if (initialQuery) {
     showMainSearch();
     search.focus();
 } else if (!section && new URLSearchParams(location.search).get("focus") !== "search") {
-    showQPMarketPlot();
+    showQPMarketPlot(true);
 }

@@ -729,11 +729,14 @@ function openMpPlotWindow(button) {
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <style>html,body{width:100%;height:100%;margin:0}body{overflow:hidden}
         body{display:flex;flex-direction:column}
-        .mp-controls{padding:8px 12px;font:14px Arial,sans-serif}
-        .mp-controls select{margin-left:8px;padding:4px 8px}
+        .mp-controls{padding:8px 12px;font:14px Arial,sans-serif;display:flex;gap:12px;flex-wrap:wrap}
+        .mp-controls label{display:flex;align-items:center;gap:6px}
+        .mp-controls select{padding:4px 8px}
         #mp-plot{width:100%;height:calc(100% - 42px)}${plotStatusStyle}</style>
-        </head><body><div class="mp-controls"><label for="mp-categorization">Classification</label>
-        <select id="mp-categorization"></select></div>
+        </head><body><div class="mp-controls">
+        <label for="mp-categorization">Categorization<select id="mp-categorization"></select></label>
+        <label for="mp-x-axis">X axis<select id="mp-x-axis"></select></label>
+        <label for="mp-y-axis">Y axis<select id="mp-y-axis"></select></label></div>
         <div id="mp-plot-status" class="plot-status" role="status">Loading MP plot…</div>
         <div id="mp-plot"></div></body></html>`);
     plotWindow.document.close();
@@ -746,12 +749,16 @@ function openMpPlotWindow(button) {
         try {
             const graph = plotWindow.document.getElementById("mp-plot");
             const categorizationSelect = plotWindow.document.getElementById("mp-categorization");
+            const xAxisSelect = plotWindow.document.getElementById("mp-x-axis");
+            const yAxisSelect = plotWindow.document.getElementById("mp-y-axis");
             let optionsLoaded = false;
             const render = async categorization => {
                 const endpoint = new URL("/api/mp-plot", location.origin);
                 endpoint.searchParams.set("type", objectType);
                 endpoint.searchParams.set("key", objectKey);
                 if (categorization) endpoint.searchParams.set("categorization", categorization);
+                if (xAxisSelect.value) endpoint.searchParams.set("x_axis", xAxisSelect.value);
+                if (yAxisSelect.value) endpoint.searchParams.set("y_axis", yAxisSelect.value);
                 const response = await fetch(endpoint);
                 const result = await response.json();
                 if (!response.ok) throw new Error(result.error || "Could not load MP plot.");
@@ -763,6 +770,20 @@ function openMpPlotWindow(button) {
                         categorizationSelect.appendChild(option);
                     }
                     categorizationSelect.value = result.selected_categorization;
+                    for (const [value, optionData] of Object.entries(result.y_axis_options || {})) {
+                        const option = plotWindow.document.createElement("option");
+                        option.value = value;
+                        option.textContent = optionData.select_label || optionData.label;
+                        yAxisSelect.appendChild(option);
+                    }
+                    for (const [value, optionData] of Object.entries(result.x_axis_options || {})) {
+                        const option = plotWindow.document.createElement("option");
+                        option.value = value;
+                        option.textContent = optionData.select_label || optionData.label;
+                        xAxisSelect.appendChild(option);
+                    }
+                    xAxisSelect.value = result.selected_x_axis;
+                    yAxisSelect.value = result.selected_y_axis;
                     optionsLoaded = true;
                 }
                 await plotWindow.Plotly.react(
@@ -777,6 +798,13 @@ function openMpPlotWindow(button) {
                     status.textContent = error.message || "Could not load MP plot.";
                 });
             });
+            for (const select of [xAxisSelect, yAxisSelect]) {
+                select.addEventListener("change", () => {
+                    render(categorizationSelect.value).catch(error => {
+                        status.textContent = error.message || "Could not load MP plot.";
+                    });
+                });
+            }
             await render("");
             const resizePlot = () => plotWindow.Plotly.Plots.resize(graph);
             const resizeObserver = new plotWindow.ResizeObserver(() => {
