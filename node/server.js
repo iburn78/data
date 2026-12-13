@@ -807,13 +807,12 @@ app.get("/api/mv-plot", (req, res) => {
 });
 
 app.get("/api/fh-plot", (req, res) => {
-    const { code, component } = req.query;
-    const hasCode = typeof code === "string" && /^\d{6}$/.test(code);
-    const hasComponent = typeof component === "string" && component.length > 0;
-    if (hasCode === hasComponent) {
-        return res.status(400).json({ error: "Provide either a six-digit company code or a component key." });
+    const { type, key } = req.query;
+    if (!(["Profile", "Segment", "Component", "ValueChain"].includes(type)
+        && typeof key === "string" && key.length > 0)) {
+        return res.status(400).json({ error: "Provide a supported model type and key." });
     }
-    const input = hasCode ? { action: "fh_plot", code } : { action: "fh_plot", component };
+    const input = { action: "fh_plot", type, key };
     runServerTask(req, input, "FH plot")
         .then(figure => res.json({ figure }))
         .catch(error => {

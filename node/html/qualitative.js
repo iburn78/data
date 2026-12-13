@@ -891,10 +891,9 @@ function openMvPlotWindow(button) {
 }
 
 function openFhPlotWindow(button) {
-    const code = button.dataset.code;
-    const component = button.dataset.component;
-    if (!code && !component) return;
-    const plotKey = code || component;
+    const type = button.dataset.objectType;
+    const plotKey = button.dataset.objectId;
+    if (!type || !plotKey) return;
     const mobileViewport = window.matchMedia("(max-width: 700px)").matches;
     const popupWidth = Math.round(window.screen.availWidth * (mobileViewport ? 1 : 0.85));
     const popupHeight = Math.round(window.screen.availHeight * (mobileViewport ? 1 : 0.8));
@@ -921,7 +920,8 @@ function openFhPlotWindow(button) {
         const status = plotWindow.document.getElementById("fh-plot-status");
         try {
             const endpoint = new URL("/api/fh-plot", location.origin);
-            endpoint.searchParams.set(code ? "code" : "component", plotKey);
+            endpoint.searchParams.set("type", type);
+            endpoint.searchParams.set("key", plotKey);
             const response = await fetch(endpoint);
             const result = await response.json();
             if (!response.ok) throw new Error(result.error || "Could not load FH plot.");
@@ -1083,24 +1083,25 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    // Add FH buttons to existing Profile, Segment, and Component pages.
+    // Add FH buttons to existing Profile, Segment, Component, and ValueChain pages.
     document.querySelectorAll(".llm-research-trigger-row").forEach(row => {
         const type = row.dataset.objectType;
-        if (!(type === "Profile" || type === "Segment" || type === "Component")
+        if (!(type === "Profile" || type === "Segment" || type === "Component" || type === "ValueChain")
             || row.querySelector(".fh-plot-link")) return;
         const objectId = row.dataset.objectId || "";
-        const code = type === "Component" ? null
+        const code = type === "Component" || type === "ValueChain" ? null
             : (row.querySelector(".mv-plot-link")?.dataset.code
                 || (type === "Segment" ? objectId.match(/^(\d{6})\([A-Za-z]\)$/)?.[1] : objectId));
-        if (type !== "Component" && !code) return;
+        if (type !== "Component" && type !== "ValueChain" && !code) return;
         const button = document.createElement("button");
         button.className = "fh-plot-link";
         button.type = "button";
         button.textContent = "FH plot (f)";
         button.title = "Foreign holding plot (f)";
         button.setAttribute("aria-haspopup", "dialog");
-        if (type === "Component") button.dataset.component = objectId;
-        else button.dataset.code = code;
+        button.dataset.objectType = type;
+        button.dataset.objectId = type === "Segment" || type === "Component" || type === "ValueChain"
+            ? objectId : code;
         const mvButton = row.querySelector(".mv-plot-link");
         const romaButton = row.querySelector(".roma-plot-link");
         if (mvButton) mvButton.after(button);
