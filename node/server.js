@@ -223,8 +223,8 @@ const CLASSIFICATION_STRUCTURE_FILE = path.join(
     "../../build/dataset/refs/classification_structure.json"
 );
 
-let profilePlotCache = { signature: null, payload: null };
-let profilePlotRequest = null;
+let profileCatPlotCache = { signature: null, payload: null };
+let profileCatPlotRequest = null;
 
 function profileJsonSignature() {
     return fs.readdirSync(DIRS.profiles)
@@ -245,23 +245,23 @@ function profileJsonSignature() {
         .join("|");
 }
 
-function loadProfilePlotData(req) {
+function loadProfileCatPlotData(req) {
     const signature = profileJsonSignature();
-    if (profilePlotCache.signature === signature && profilePlotCache.payload) {
-        return Promise.resolve(profilePlotCache.payload);
+    if (profileCatPlotCache.signature === signature && profileCatPlotCache.payload) {
+        return Promise.resolve(profileCatPlotCache.payload);
     }
-    if (profilePlotRequest?.signature === signature) {
-        return profilePlotRequest.promise;
+    if (profileCatPlotRequest?.signature === signature) {
+        return profileCatPlotRequest.promise;
     }
 
-    const promise = runServerTask(req, { action: "profile_plot" }, "profile plot data")
+    const promise = runServerTask(req, { action: "profile_cat_plot" }, "profile Cat plot data")
         .then(payload => {
-            profilePlotCache = { signature, payload };
+            profileCatPlotCache = { signature, payload };
             return payload;
         });
-    profilePlotRequest = { signature, promise };
+    profileCatPlotRequest = { signature, promise };
     promise.finally(() => {
-        if (profilePlotRequest?.promise === promise) profilePlotRequest = null;
+        if (profileCatPlotRequest?.promise === promise) profileCatPlotRequest = null;
     }).catch(() => {});
     return promise;
 }
@@ -644,12 +644,12 @@ app.get("/api/list-scopes", (req, res) => {
         });
 });
 
-app.get("/api/profile-plot", async (req, res) => {
+app.get("/api/profile-cat-plot", async (req, res) => {
     try {
-        res.json(await loadProfilePlotData(req));
+        res.json(await loadProfileCatPlotData(req));
     } catch (error) {
-        console.error("Could not prepare profile plot data:", error);
-        res.status(500).json({ error: "Could not prepare profile plot data." });
+        console.error("Could not prepare profile Cat plot data:", error);
+        res.status(500).json({ error: "Could not prepare profile Cat plot data." });
     }
 });
 
@@ -765,12 +765,12 @@ app.get("/api/qp-market-plot", (req, res) => {
     });
 });
 
-app.get("/api/collection-plot", (req, res) => {
+app.get("/api/collection-cat-plot", (req, res) => {
     const { type } = req.query;
     if (!["Component", "ValueChain"].includes(type)) {
         return res.status(400).json({ error: "A Component or ValueChain type is required." });
     }
-    runServerTask(req, { action: "collection_plot", type }, `${type} plot data`)
+    runServerTask(req, { action: "collection_cat_plot", type }, `${type} plot data`)
         .then(payload => res.json(payload))
         .catch(error => {
             console.error(`Could not prepare ${type.toLowerCase()} plot data:`, error);
@@ -778,17 +778,17 @@ app.get("/api/collection-plot", (req, res) => {
         });
 });
 
-app.get("/api/mp-plot", (req, res) => {
+app.get("/api/cat-plot", (req, res) => {
     const { type, key, categorization, x_axis, y_axis } = req.query;
     if (!['Component', 'ValueChain'].includes(type) || typeof key !== "string" || !key) {
         return res.status(400).json({ error: "A Component or ValueChain type and key are required." });
     }
 
-    runServerTask(req, { action: "mp_plot", type, key, categorization, x_axis, y_axis }, "MP plot")
+    runServerTask(req, { action: "cat_plot", type, key, categorization, x_axis, y_axis }, "Cat plot")
         .then(result => res.json(result))
         .catch(error => {
-            console.error("Could not create MP plot:", error);
-            res.status(500).json({ error: "Could not create MP plot." });
+            console.error("Could not create Cat plot:", error);
+            res.status(500).json({ error: "Could not create Cat plot." });
         });
 });
 

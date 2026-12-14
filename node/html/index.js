@@ -337,17 +337,17 @@ function loadPlotly() {
 async function showListPlot(section, selectedCategorization) {
     const configs = {
         profiles: {
-            endpoint: "/api/profile-plot",
+            endpoint: "/api/profile-cat-plot",
             loadingLabel: "profile",
             title: "Profiles",
         },
         components: {
-            endpoint: "/api/collection-plot?type=Component",
+            endpoint: "/api/collection-cat-plot?type=Component",
             loadingLabel: "component",
             title: "Components",
         },
         valuechains: {
-            endpoint: "/api/collection-plot?type=ValueChain",
+            endpoint: "/api/collection-cat-plot?type=ValueChain",
             loadingLabel: "valuechain",
             title: "Value Chains",
         },
@@ -416,7 +416,8 @@ async function showListPlot(section, selectedCategorization) {
                 (point.categorizations || {})[categorization] === category
                 && hasSelectedAxes(point)
             );
-            const initialVisibility = category >= "D" ? "legendonly" : true;
+            const initialVisibility = (plotStyle.default_visible_categories || ["A", "B"])
+                .includes(category) ? true : "legendonly";
             const markerTrace = {
                 type: "scatter",
                 mode: "markers",
@@ -429,7 +430,8 @@ async function showListPlot(section, selectedCategorization) {
                 customdata: categoryPoints.map(point => [point.page_url, point.code]),
                 marker: { color: colors[category], size: plotStyle.marker_size, opacity: 0.85 },
                 hovertemplate: "%{text}<br>Code: %{customdata[1]}<br>"
-                    + `${xAxisLabel}: %{x:.2f}${xAxisOptions[xAxis].ticksuffix || ""}<br>${yAxisLabel}: %{y:.2f}`
+                    + `${xAxisLabel}: %{x:${xAxisOptions[xAxis].tickformat || ".2f"}}${xAxisOptions[xAxis].ticksuffix || ""}<br>`
+                    + `${yAxisLabel}: %{y:${yAxisOptions[yAxis].tickformat || ".2f"}}${yAxisOptions[yAxis].ticksuffix || ""}`
                     + "<extra>" + category + "</extra>",
             };
             const labelTraces = [false, true].flatMap(bold => {
@@ -475,6 +477,8 @@ async function showListPlot(section, selectedCategorization) {
             yaxis: {
                 title: { text: `Y: ${yAxisLabel}`, standoff: 14 },
                 range: yAxisOptions[yAxis].range,
+                tickformat: yAxisOptions[yAxis].tickformat,
+                ticksuffix: yAxisOptions[yAxis].ticksuffix || "",
                 automargin: true,
             },
             legend: { title: { text: "Category" }, itemclick: "toggle",

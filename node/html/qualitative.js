@@ -702,7 +702,7 @@ const plotStatusStyle = `.plot-status {
     color: #475569; font: 14px/1.4 system-ui, sans-serif; pointer-events: none;
 }`;
 
-function openMpPlotWindow(button) {
+function openCatPlotWindow(button) {
     const objectType = button.dataset.objectType;
     const objectKey = button.dataset.objectId;
     const popupWidth = Math.round(Math.min(
@@ -719,7 +719,7 @@ function openMpPlotWindow(button) {
         + Math.max(0, (window.outerHeight - popupHeight) / 2);
     const plotWindow = window.open(
         "",
-        `mp-plot-${objectType}-${objectKey}`,
+        `cat-plot-${objectType}-${objectKey}`,
         `popup=yes,width=${popupWidth},height=${popupHeight},left=${popupLeft},top=${popupTop},resizable=yes,scrollbars=yes`
     );
     if (!plotWindow) return;
@@ -729,31 +729,31 @@ function openMpPlotWindow(button) {
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <style>html,body{width:100%;height:100%;margin:0}body{overflow:hidden}
         body{display:flex;flex-direction:column}
-        .mp-controls{padding:8px 12px;font:14px Arial,sans-serif;display:flex;gap:12px;flex-wrap:wrap}
-        .mp-controls label{display:flex;align-items:center;gap:6px}
-        .mp-controls select{padding:4px 8px}
-        #mp-plot{width:100%;height:calc(100% - 42px)}${plotStatusStyle}</style>
-        </head><body><div class="mp-controls">
-        <label for="mp-categorization">Categorization<select id="mp-categorization"></select></label>
-        <label for="mp-x-axis">X axis<select id="mp-x-axis"></select></label>
-        <label for="mp-y-axis">Y axis<select id="mp-y-axis"></select></label></div>
-        <div id="mp-plot-status" class="plot-status" role="status">Loading MP plot…</div>
-        <div id="mp-plot"></div></body></html>`);
+        .cat-controls{padding:8px 12px;font:14px Arial,sans-serif;display:flex;gap:12px;flex-wrap:wrap}
+        .cat-controls label{display:flex;align-items:center;gap:6px}
+        .cat-controls select{padding:4px 8px}
+        #cat-plot{width:100%;height:calc(100% - 42px)}${plotStatusStyle}</style>
+        </head><body><div class="cat-controls">
+        <label for="cat-categorization">Categorization<select id="cat-categorization"></select></label>
+        <label for="cat-x-axis">X axis<select id="cat-x-axis"></select></label>
+        <label for="cat-y-axis">Y axis<select id="cat-y-axis"></select></label></div>
+        <div id="cat-plot-status" class="plot-status" role="status">Loading Cat plot…</div>
+        <div id="cat-plot"></div></body></html>`);
     plotWindow.document.close();
-    plotWindow.document.title = `MP plot — ${objectKey}`;
+    plotWindow.document.title = `Cat plot — ${objectKey}`;
 
     const plotlyScript = plotWindow.document.createElement("script");
     plotlyScript.src = new URL("/plotly.min.js", location.origin).href;
     plotlyScript.onload = async () => {
-        const status = plotWindow.document.getElementById("mp-plot-status");
+        const status = plotWindow.document.getElementById("cat-plot-status");
         try {
-            const graph = plotWindow.document.getElementById("mp-plot");
-            const categorizationSelect = plotWindow.document.getElementById("mp-categorization");
-            const xAxisSelect = plotWindow.document.getElementById("mp-x-axis");
-            const yAxisSelect = plotWindow.document.getElementById("mp-y-axis");
+            const graph = plotWindow.document.getElementById("cat-plot");
+            const categorizationSelect = plotWindow.document.getElementById("cat-categorization");
+            const xAxisSelect = plotWindow.document.getElementById("cat-x-axis");
+            const yAxisSelect = plotWindow.document.getElementById("cat-y-axis");
             let optionsLoaded = false;
             const render = async categorization => {
-                const endpoint = new URL("/api/mp-plot", location.origin);
+                const endpoint = new URL("/api/cat-plot", location.origin);
                 endpoint.searchParams.set("type", objectType);
                 endpoint.searchParams.set("key", objectKey);
                 if (categorization) endpoint.searchParams.set("categorization", categorization);
@@ -761,7 +761,7 @@ function openMpPlotWindow(button) {
                 if (yAxisSelect.value) endpoint.searchParams.set("y_axis", yAxisSelect.value);
                 const response = await fetch(endpoint);
                 const result = await response.json();
-                if (!response.ok) throw new Error(result.error || "Could not load MP plot.");
+                if (!response.ok) throw new Error(result.error || "Could not load Cat plot.");
                 if (!optionsLoaded) {
                     for (const name of result.categorizations || []) {
                         const option = plotWindow.document.createElement("option");
@@ -795,13 +795,13 @@ function openMpPlotWindow(button) {
             };
             categorizationSelect.addEventListener("change", () => {
                 render(categorizationSelect.value).catch(error => {
-                    status.textContent = error.message || "Could not load MP plot.";
+                    status.textContent = error.message || "Could not load Cat plot.";
                 });
             });
             for (const select of [xAxisSelect, yAxisSelect]) {
                 select.addEventListener("change", () => {
                     render(categorizationSelect.value).catch(error => {
-                        status.textContent = error.message || "Could not load MP plot.";
+                        status.textContent = error.message || "Could not load Cat plot.";
                     });
                 });
             }
@@ -816,7 +816,7 @@ function openMpPlotWindow(button) {
             graph.on("plotly_click", event => {
                 const points = event.points || [];
                 const labelPoint = points.find(point =>
-                    graph.data[point.curveNumber]?.meta?.mp_label_trace
+                    graph.data[point.curveNumber]?.meta?.cat_label_trace
                 );
                 const point = labelPoint || points.find(item => item.customdata?.[0]);
                 const pageUrl = point?.customdata?.[0];
@@ -825,11 +825,11 @@ function openMpPlotWindow(button) {
                 }
             });
         } catch (error) {
-            status.textContent = error.message || "Could not load MP plot.";
+            status.textContent = error.message || "Could not load Cat plot.";
         }
     };
     plotlyScript.onerror = () => {
-        plotWindow.document.getElementById("mp-plot-status").textContent = "Could not load Plotly.";
+        plotWindow.document.getElementById("cat-plot-status").textContent = "Could not load Plotly.";
     };
     plotWindow.document.head.appendChild(plotlyScript);
 }
@@ -943,6 +943,11 @@ function openFhPlotWindow(button) {
  */
 document.addEventListener("DOMContentLoaded", () => {
 
+    // Upgrade buttons in pages generated before the Cat plot rename.
+    document.querySelectorAll(".mp-plot-link").forEach(button => {
+        button.classList.replace("mp-plot-link", "cat-plot-link");
+    });
+
     // Older generated pages contain the model keys as headings. Format only
     // their visible text; identifiers used by APIs remain unchanged.
     document.querySelectorAll(
@@ -953,18 +958,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const plotTarget = [...document.querySelectorAll(".llm-research-trigger-row")]
         .find(row => ["Component", "ValueChain"].includes(row.dataset.objectType));
-    if (plotTarget && !plotTarget.querySelector(".mp-plot-link")) {
-        const mpButton = document.createElement("button");
-        mpButton.className = "mp-plot-link";
-        mpButton.type = "button";
-        mpButton.textContent = "MP plot (n)";
-        mpButton.title = "Margin vs PER plot (n)";
-        mpButton.setAttribute("aria-haspopup", "dialog");
-        mpButton.dataset.objectType = plotTarget.dataset.objectType;
-        mpButton.dataset.objectId = plotTarget.dataset.objectId;
+    if (plotTarget && !plotTarget.querySelector(".cat-plot-link")) {
+        const catButton = document.createElement("button");
+        catButton.className = "cat-plot-link";
+        catButton.type = "button";
+        catButton.textContent = "Cat plot (n)";
+        catButton.title = "Category plot (n)";
+        catButton.setAttribute("aria-haspopup", "dialog");
+        catButton.dataset.objectType = plotTarget.dataset.objectType;
+        catButton.dataset.objectId = plotTarget.dataset.objectId;
         const romaButton = plotTarget.querySelector(".roma-plot-link");
-        if (romaButton) romaButton.after(mpButton);
-        else plotTarget.appendChild(mpButton);
+        if (romaButton) romaButton.after(catButton);
+        else plotTarget.appendChild(catButton);
     }
 
     // Keep the research entry point available on older generated Profile pages.
@@ -1133,7 +1138,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // Keep plot actions in the same sequence on newly rendered and older pages.
     document.querySelectorAll(".llm-research-trigger-row").forEach(row => {
-        [".roma-plot-link", ".mp-plot-link", ".mv-plot-link", ".fh-plot-link"]
+        [".roma-plot-link", ".cat-plot-link", ".mv-plot-link", ".fh-plot-link"]
             .map(selector => row.querySelector(selector))
             .filter(Boolean)
             .forEach(button => row.appendChild(button));
@@ -1159,10 +1164,10 @@ document.addEventListener("DOMContentLoaded", () => {
     document.querySelectorAll(".roma-plot-link").forEach(button => {
         button.addEventListener("click", () => openRomaPlotWindow(button));
     });
-    document.querySelectorAll(".mp-plot-link").forEach(button => {
-        button.textContent = "MP plot (n)";
-        button.title = "Margin vs PER plot (n)";
-        button.addEventListener("click", () => openMpPlotWindow(button));
+    document.querySelectorAll(".cat-plot-link").forEach(button => {
+        button.textContent = "Cat plot (n)";
+        button.title = "Category plot (n)";
+        button.addEventListener("click", () => openCatPlotWindow(button));
     });
     document.querySelectorAll(".mv-plot-link").forEach(button => {
         button.textContent = "MV plot (m)";
@@ -1188,7 +1193,7 @@ document.addEventListener("DOMContentLoaded", () => {
             : key === "m"
                 ? document.querySelector(".mv-plot-link")
                 : key === "n"
-                    ? document.querySelector(".mp-plot-link")
+                    ? document.querySelector(".cat-plot-link")
                     : key === "f"
                         ? document.querySelector(".fh-plot-link")
                         : null;
@@ -1197,7 +1202,7 @@ document.addEventListener("DOMContentLoaded", () => {
             if (key === "r") openRomaPlotWindow(button);
             else if (key === "m") openMvPlotWindow(button);
             else if (key === "f") openFhPlotWindow(button);
-            else openMpPlotWindow(button);
+            else openCatPlotWindow(button);
         }
     });
 
