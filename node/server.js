@@ -794,8 +794,8 @@ app.get("/api/cat-plot", (req, res) => {
 
 app.get("/api/mv-plot", (req, res) => {
     const { code } = req.query;
-    if (typeof code !== "string" || !/^\d{6}$/.test(code)) {
-        return res.status(400).json({ error: "A six-digit company code is required." });
+    if (typeof code !== "string" || !/^[A-Za-z0-9]{6}$/.test(code)) {
+        return res.status(400).json({ error: "A six-character alphanumeric company code is required." });
     }
 
     runServerTask(req, { action: "mv_plot", code }, "MV plot")
