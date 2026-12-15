@@ -363,8 +363,8 @@ body {
 
 #qp-market-plot-chart {
     width: 100%;
-    height: min(78vh, 900px);
-    min-height: 520px;
+    height: min(80vh, 1200px);
+    min-height: 6000px;
 }
 
 #model-list-plot-title {
