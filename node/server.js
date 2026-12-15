@@ -179,6 +179,23 @@ app.use("/node/html", express.static(path.join(__dirname, "html"), {
     dotfiles: "deny",
     index: false,
 }));
+let kospiFearGreedRequest = null;
+app.get("/api/kospi-fear-greed", async (req, res) => {
+    try {
+        if (!kospiFearGreedRequest) {
+            kospiFearGreedRequest = runServerTask(
+                req,
+                { action: "kospi_fear_greed" },
+                "KOSPI Fear & Greed data"
+            ).finally(() => { kospiFearGreedRequest = null; });
+        }
+        const payload = await kospiFearGreedRequest;
+        return res.json(payload);
+    } catch (error) {
+        console.error("Could not load KOSPI Fear & Greed data:", error);
+        return res.status(502).json({ error: error.message || "KOSPI Fear & Greed data is unavailable." });
+    }
+});
 app.use("/build", (req, res, next) => {
     let requestedPath;
     try {

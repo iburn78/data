@@ -156,6 +156,66 @@ function hideQPMarketPlot() {
     document.getElementById("qp-market-plot").hidden = true;
 }
 
+function hideFGChart() {
+    document.getElementById("fg-chart-page").hidden = true;
+}
+
+async function showFGChart() {
+    hideQPMarketPlot();
+    hideFGChart();
+    hideSearchHelp();
+    hideListPlot();
+    document.getElementById("file-list").replaceChildren();
+    document.getElementById("content").replaceChildren();
+    document.getElementById("list-actions").hidden = true;
+    const page = document.getElementById("fg-chart-page");
+    page.hidden = false;
+    const summary = document.getElementById("fg-summary");
+    summary.textContent = "Loading latest KOSPI sentiment…";
+    try {
+        const [Plotly, response] = await Promise.all([
+            loadPlotly(), fetch("/api/kospi-fear-greed"),
+        ]);
+        if (!response.ok) throw new Error("Could not load KOSPI Fear & Greed data.");
+        const data = await response.json();
+        const colors = { "Extreme Fear": "#c94141", Fear: "#ed8b43", Neutral: "#d4b94c", Greed: "#78ad72", "Extreme Greed": "#41966e" };
+        const color = colors[data.label] || "#6b7280";
+        document.getElementById("fg-updated").textContent = `Updated ${data.updated || "—"}`;
+        summary.replaceChildren();
+        for (const [label, value] of [
+            ["KOSPI", `${Number(data.kospi?.level).toLocaleString()} pts`],
+            ["Daily change", `${Number(data.kospi?.change_pct).toFixed(2)}%`],
+            ["USD / KRW", Number(data.usd_krw).toLocaleString(undefined, { maximumFractionDigits: 2 })],
+            ["60-session rank", `${data.kospi?.today_rank_60d ?? "—"} / 60`],
+        ]) {
+            const item = document.createElement("div"); item.className = "fg-stat";
+            const caption = document.createElement("span"); caption.textContent = label;
+            const strong = document.createElement("strong"); strong.textContent = value;
+            item.append(caption, strong); summary.appendChild(item);
+        }
+        const base = { paper_bgcolor: "#fff", plot_bgcolor: "#fff", font: { color: "#252a31", family: "-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" }, margin: { l: 48, r: 20, t: 18, b: 42 }, autosize: true };
+        const config = { responsive: true, displaylogo: false };
+        Plotly.newPlot("fg-score-chart", [{ type: "indicator", mode: "gauge+number", value: data.score, number: { suffix: " / 100" }, title: { text: `<b>${data.label}</b>`, font: { color, size: 20 } }, gauge: { axis: { range: [0, 100], tickwidth: 1 }, bar: { color }, steps: [{ range: [0, 25], color: "#f7dddd" }, { range: [25, 45], color: "#f8e7d7" }, { range: [45, 55], color: "#f4efd9" }, { range: [55, 75], color: "#e5f0df" }, { range: [75, 100], color: "#d8eee4" }], threshold: { line: { color: "#333", width: 3 }, thickness: 0.8, value: data.score } } }], { ...base, margin: { l: 25, r: 25, t: 20, b: 5 }, height: 230 }, config);
+        const history = data.history || {};
+        Plotly.newPlot("fg-history-chart", [{ type: "bar", x: ["Previous close", "1 week", "1 month", "1 year"], y: [history.prev_close, history.week, history.month, history.year], marker: { color: ["#738096", "#738096", "#738096", "#738096"] }, hovertemplate: "%{x}: %{y}<extra></extra>" }], { ...base, yaxis: { title: "Score (0–100)", range: [0, 100] }, height: 260 }, config);
+        const sessions = (data.kospi?.recent_30d || []).map((_, i) => i + 1);
+        Plotly.newPlot("fg-kospi-chart", [{ type: "scatter", mode: "lines", x: sessions, y: data.kospi?.recent_30d || [], line: { color: "#315f9b", width: 2.5 }, fill: "tozeroy", fillcolor: "rgba(49,95,155,0.08)", hovertemplate: "Session %{x}<br>%{y:,.2f} pts<extra>KOSPI</extra>" }], { ...base, xaxis: { title: "Trading session (oldest → latest)", dtick: 5 }, yaxis: { title: "KOSPI (index points)" }, height: 330 }, config);
+        const components = data.components || [];
+        Plotly.newPlot("fg-components-chart", [{ type: "bar", orientation: "h", x: components.map(item => item.score), y: components.map(item => item.name), marker: { color: components.map(item => item.score < 25 ? "#c9514b" : item.score > 75 ? "#47936c" : "#738096") }, text: components.map(item => `${item.score} · ${item.weight}%`), textposition: "auto", hovertemplate: "%{y}<br>Score %{x}/100<extra></extra>" }], { ...base, xaxis: { title: "Score (0–100)", range: [0, 100] }, yaxis: { automargin: true }, margin: { l: 145, r: 15, t: 18, b: 48 }, height: 280 }, config);
+        const notes = document.getElementById("fg-component-notes"); notes.replaceChildren();
+        components.forEach(item => { const p = document.createElement("p"); p.textContent = `${item.name} (${item.weight}%): ${item.note}`; notes.appendChild(p); });
+        const flows = data.foreign_flow?.recent || [];
+        Plotly.newPlot("fg-flows-chart", [
+            ["individual", "Individuals", "#4775ab"], ["foreign", "Foreign", "#d1664d"], ["institution", "Institutions", "#55946c"],
+        ].map(([key, name, line]) => ({ type: "bar", name, x: flows.map(item => item.date), y: flows.map(item => item[key]), marker: { color: line }, hovertemplate: `${name}<br>%{x}<br>%{y:,.0f} 100m KRW<extra></extra>` })), { ...base, barmode: "relative", xaxis: { title: "Date", tickangle: -35 }, yaxis: { title: "Net purchases (KRW 100 million)", zeroline: true }, legend: { orientation: "h", y: 1.12 }, margin: { l: 68, r: 14, t: 40, b: 65 }, height: 360 }, config);
+        const forces = data.three_forces || {};
+        Plotly.newPlot("fg-forces-chart", [
+            ["individual", "Individuals", "#4775ab"], ["foreign", "Foreign", "#d1664d"], ["institution", "Institutions", "#55946c"],
+        ].map(([key, name, line]) => ({ type: "bar", name, x: ["Latest 5 sessions", "Latest 20 sessions"], y: [forces.recent_5d?.[key], forces.recent_window?.[key]], marker: { color: line }, hovertemplate: `${name}<br>%{x}<br>%{y:,.0f} 100m KRW<extra></extra>` })), { ...base, barmode: "group", yaxis: { title: "Net purchases (KRW 100 million)", zeroline: true }, legend: { orientation: "h", y: 1.12 }, margin: { l: 70, r: 14, t: 40, b: 55 }, height: 320 }, config);
+        document.getElementById("fg-method").textContent = `Method: ${data.meta?.methodology || "—"}. Foreign investor flow latest: ${Number(data.foreign_flow?.latest_net).toLocaleString()} (KRW 100 million); latest 5-session trend: ${Number(data.foreign_flow?.trend_5d).toLocaleString()}.`;
+    } catch (error) { summary.textContent = error.message || "Could not load the chart."; }
+}
+
 async function loadCategorizations() {
     if (categorizations) return categorizations;
     const response = await fetch("/api/categorizations");
@@ -666,6 +726,7 @@ async function getItems(section) {
 
 
 async function showFiles(section) {
+    hideFGChart();
     hideQPMarketPlot();
     hideSearchHelp();
     manualLoadId += 1;
@@ -685,6 +746,7 @@ async function showFiles(section) {
 }
 
 async function showManual() {
+    hideFGChart();
     hideQPMarketPlot();
     hideSearchHelp();
     const loadId = ++manualLoadId;
@@ -904,6 +966,7 @@ function renderClassificationMap(article, classificationMap) {
 }
 
 async function showClassificationMap() {
+    hideFGChart();
     hideQPMarketPlot();
     hideSearchHelp();
     const loadId = ++manualLoadId;
@@ -1283,6 +1346,7 @@ async function getPublicCompanyProfile(query) {
 document.addEventListener("click", event => {
     const link = event.target.closest(".nav-link");
     if (!link) return;
+    if (link.target === "_blank") return;
 
     const section = link.dataset.section;
     if (section === "QP") return;
@@ -1420,6 +1484,7 @@ document.addEventListener("keydown", event => {
         lastTagSearchQuery = "";
         hideListPlot();
         hideQPMarketPlot();
+        hideFGChart();
         document.getElementById("file-list").replaceChildren();
         document.getElementById("content").replaceChildren();
         showSearchHelp();
@@ -1441,6 +1506,8 @@ if (section === "manual") {
     showManual();
 } else if (section === "classification-map") {
     showClassificationMap();
+} else if (section === "fg-chart") {
+    showFGChart();
 } else if (section && sections[section]) {
     showFiles(section);
 }

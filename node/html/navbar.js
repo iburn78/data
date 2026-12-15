@@ -45,6 +45,8 @@
         link.href = href;
         link.dataset.section = section;
         link.textContent = label;
+        link.target = "_blank";
+        link.rel = "noopener";
         infoItems.appendChild(link);
     }
 
@@ -54,14 +56,31 @@
     classificationMapLink.target = "_blank";
     classificationMapLink.rel = "noopener";
     classificationMapLink.textContent = "Classification";
-    classificationMapLink.addEventListener("click", event => {
-        event.preventDefault();
-        const tab = window.open(classificationMapLink.href, "_blank");
-        if (tab) tab.focus();
-    });
     infoItems.appendChild(classificationMapLink);
     infoMenu.appendChild(infoItems);
     nav.appendChild(infoMenu);
+
+    const marketMenu = document.createElement("details");
+    marketMenu.className = "nav-dropdown";
+    marketMenu.addEventListener("pointerleave", event => {
+        if (event.pointerType === "mouse") marketMenu.open = false;
+    });
+    const marketSummary = document.createElement("summary");
+    marketSummary.className = "nav-link nav-dropdown-summary";
+    marketSummary.textContent = "Mkt";
+    marketMenu.appendChild(marketSummary);
+    const marketItems = document.createElement("div");
+    marketItems.className = "nav-dropdown-items";
+    const fgLink = document.createElement("a");
+    fgLink.className = "nav-link nav-dropdown-link";
+    fgLink.href = "/#fg-chart";
+    fgLink.dataset.section = "fg-chart";
+    fgLink.textContent = "(F)G chart";
+    fgLink.target = "_blank";
+    fgLink.rel = "noopener";
+    marketItems.appendChild(fgLink);
+    marketMenu.appendChild(marketItems);
+    nav.appendChild(marketMenu);
 
     document.addEventListener("keydown", event => {
         const target = event.target;
@@ -76,6 +95,7 @@
             p: "profiles",
             c: "components",
             v: "valuechains",
+            f: "fg-chart",
         }[event.key.toLowerCase()];
         if (!section) return;
 

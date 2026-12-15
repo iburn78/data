@@ -12,6 +12,22 @@
 
 
 <main>
+    <section id="fg-chart-page" hidden aria-label="KOSPI Fear and Greed chart">
+        <header class="fg-header">
+            <div><h1>KOSPI Fear &amp; Greed</h1><p>Market sentiment and its underlying signals</p></div>
+            <div id="fg-updated" class="fg-updated">Updated —</div>
+        </header>
+        <div id="fg-summary" class="fg-summary"></div>
+        <div class="fg-grid">
+            <article class="fg-card"><h2>Fear &amp; Greed score <small>0–100</small></h2><div id="fg-score-chart" class="fg-gauge"></div></article>
+            <article class="fg-card"><h2>Score history <small>index</small></h2><div id="fg-history-chart" class="fg-small-chart"></div></article>
+            <article class="fg-card fg-wide"><h2>KOSPI <small>index points · latest 30 sessions</small></h2><div id="fg-kospi-chart" class="fg-chart"></div></article>
+            <article class="fg-card"><h2>Sentiment components <small>score · 0–100</small></h2><div id="fg-components-chart" class="fg-small-chart"></div><div id="fg-component-notes" class="fg-notes"></div></article>
+            <article class="fg-card"><h2>Investor flows <small>KRW 100 million · daily</small></h2><div id="fg-flows-chart" class="fg-small-chart"></div></article>
+            <article class="fg-card"><h2>Investor flows <small>KRW 100 million · latest 5 / 20 sessions</small></h2><div id="fg-forces-chart" class="fg-small-chart"></div></article>
+        </div>
+        <p id="fg-method" class="fg-method"></p>
+    </section>
     <section id="qp-market-plot" hidden aria-label="Market sentiment plot">
         <div class="qp-plot-controls">
             <label for="qp-model-select">Model
