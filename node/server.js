@@ -17,6 +17,7 @@ const { loadData } = require("./data");
 const { getComponents, getComponentsForMember, getValuechains } = require("./lookup");
 const app = express();
 const activeModelUpdates = new Set();
+const activeProfileAnalysisUpdates = new Map();
 const htmlUpdateAttempts = new Map();
 
 function readHtmlUpdateLapseMs() {
@@ -879,23 +880,12 @@ app.get("/api/:section", (req, res) => {
         return res.status(404).json({ error: "Unknown section" });
     }
 
+    // Search and section lists are based on generated page filenames. Avoid
+    // opening every associated JSON file just to fetch review flags on each
+    // keystroke; metadata-heavy JSON files can be large.
     const files = fs.readdirSync(dir)
         .filter(file => file.endsWith(".html"))
-        .sort()
-        .map(file => {
-            let reviewed = false;
-            let recommended = false;
-            try {
-                const jsonFile = path.join(dir, file.replace(/\.html$/, ".json"));
-                const data = JSON.parse(fs.readFileSync(jsonFile, "utf8"));
-                reviewed = data.info_section?.reviewed === true;
-                recommended = req.params.section === "profiles"
-                    && data.info_section?.recomm_segs === true;
-            } catch (error) {
-                console.error(`Could not read review status for ${file}:`, error);
-            }
-            return { file, reviewed, recommended };
-        });
+        .sort();
 
     res.json(files);
 });
@@ -920,6 +910,68 @@ app.get("/api/profile/:code", (req, res) => {
         components: profileComponents,
         valuechains: profileValuechains,
     });
+});
+
+app.get("/api/profile-page/:code", (req, res) => {
+    const { code } = req.params;
+    if (!/^[A-Za-z0-9]{6}$/.test(code)) {
+        return res.status(400).type("text/plain").send("Invalid Profile code.");
+    }
+    try {
+        const match = fs.readdirSync(DIRS.profiles).find(file => {
+            if (!file.endsWith(".json")) return false;
+            try {
+                const record = JSON.parse(fs.readFileSync(path.join(DIRS.profiles, file), "utf8"));
+                return String(record.code || "") === code;
+            } catch {
+                return false;
+            }
+        });
+        const page = match?.replace(/\.json$/, ".html");
+        if (!page || !fs.existsSync(path.join(DIRS.profiles, page))) {
+            return res.status(404).type("text/plain").send("Profile page was not found.");
+        }
+        res.redirect(`/build/profiles/${encodeURIComponent(page)}`);
+    } catch (error) {
+        console.error(`Could not resolve Profile page for ${code}:`, error);
+        res.status(500).type("text/plain").send("Could not open the Profile page.");
+    }
+});
+
+async function getProfileAnalysis(code, force) {
+    const existing = activeProfileAnalysisUpdates.get(code);
+    if (existing) return existing;
+    const pending = runServerTask(
+        { body: {} },
+        { action: "profile_analysis", code, force },
+        "Profile analysis update"
+    );
+    activeProfileAnalysisUpdates.set(code, pending);
+    try {
+        return await pending;
+    } finally {
+        if (activeProfileAnalysisUpdates.get(code) === pending) {
+            activeProfileAnalysisUpdates.delete(code);
+        }
+    }
+}
+
+app.get("/api/profile-analysis/:code", async (req, res) => {
+    try {
+        res.json({ ok: true, data: await getProfileAnalysis(req.params.code, false) });
+    } catch (error) {
+        console.error(`Could not load Profile analysis for ${req.params.code}:`, error);
+        res.status(500).json({ ok: false, error: error.message || "Could not load Profile analysis." });
+    }
+});
+
+app.post("/api/profile-analysis/:code", async (req, res) => {
+    try {
+        res.json({ ok: true, data: await getProfileAnalysis(req.params.code, true) });
+    } catch (error) {
+        console.error(`Could not update Profile analysis for ${req.params.code}:`, error);
+        res.status(500).json({ ok: false, error: error.message || "Could not update Profile analysis." });
+    }
 });
 
 app.get("/api/segment/:key", (req, res) => {

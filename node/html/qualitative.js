@@ -579,6 +579,128 @@ async function deleteLlmResearch(button, dialog, mirrorDialog = dialog) {
     }
 }
 
+function popupWindowFeatures() {
+    const popupWidth = Math.round(window.screen.availWidth * 0.85);
+    const popupHeight = Math.round(window.screen.availHeight * 0.8);
+    const popupLeft = window.screen.availLeft + Math.round((window.screen.availWidth - popupWidth) / 2);
+    const popupTop = window.screen.availTop + Math.round(window.screen.availHeight * 0.08);
+    return `popup=yes,width=${popupWidth},height=${popupHeight},left=${popupLeft},top=${popupTop},resizable=yes,scrollbars=yes`;
+}
+
+function analysisUnitLabel(unit) {
+    const known = new Map([[1e6, "백만원"], [1e8, "억원"], [1e9, "십억원"], [1e12, "조원"]]);
+    return known.get(Number(unit)) || `KRW / ${Number(unit).toLocaleString()}`;
+}
+
+function renderAnalysisTable(container, title, rows, unitLabel, dateFormat) {
+    const section = container.ownerDocument.createElement("section");
+    section.className = "analysis-section";
+    const heading = container.ownerDocument.createElement("h2");
+    heading.textContent = unitLabel ? `${title} (${unitLabel})` : title;
+    section.appendChild(heading);
+
+    const dates = [...new Set(rows.flatMap(row => row.points.map(point => point.date)))].sort();
+    if (!dates.length) {
+        const empty = container.ownerDocument.createElement("p");
+        empty.textContent = "No data available.";
+        section.appendChild(empty);
+        container.appendChild(section);
+        return;
+    }
+
+    const table = container.ownerDocument.createElement("table");
+    table.className = "analysis-data-table";
+    const head = table.createTHead().insertRow();
+    const itemHeading = container.ownerDocument.createElement("th");
+    itemHeading.scope = "col";
+    itemHeading.textContent = "Item";
+    head.appendChild(itemHeading);
+    for (const value of dates) {
+        const cell = container.ownerDocument.createElement("th");
+        cell.scope = "col";
+        cell.textContent = dateFormat(value);
+        head.appendChild(cell);
+    }
+    const body = table.createTBody();
+    for (const row of rows) {
+        const tr = body.insertRow();
+        const name = tr.insertCell();
+        name.textContent = row.unit ? `${row.label || row.name} (${row.unit})` : (row.label || row.name);
+        name.scope = "row";
+        const values = new Map(row.points.map(point => [point.date, point.value]));
+        for (const value of dates) {
+            const cell = tr.insertCell();
+            const item = values.get(value);
+            cell.textContent = item == null ? "" : typeof item === "number"
+                ? new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(item)
+                : String(item);
+        }
+    }
+    section.appendChild(table);
+    container.appendChild(section);
+}
+
+function openAnalysisWindow(button) {
+    const code = button.dataset.code;
+    if (!code) return;
+    const popup = window.open("", `financial-analysis-${code}`, popupWindowFeatures());
+    if (!popup) return;
+    popup.document.open();
+    popup.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Analysis — ${code}</title>
+        <link rel="stylesheet" href="/node/html/analysis.css">
+        </head><body><header class="analysis-toolbar"><span id="analysis-status" role="status">Loading…</span><button id="analysis-update" type="button">Update</button></header>
+        <p id="analysis-error" role="status"></p><main id="analysis-tables"></main></body></html>`);
+    popup.document.close();
+    const updateButton = popup.document.getElementById("analysis-update");
+    const refresh = async force => {
+        updateButton.disabled = true;
+        popup.document.getElementById("analysis-status").textContent = force ? "Updating…" : "Loading…";
+        popup.document.getElementById("analysis-error").textContent = "";
+        try {
+            const response = await fetch(`/api/profile-analysis/${encodeURIComponent(code)}`, {
+                method: force ? "POST" : "GET",
+                headers: force ? { "Content-Type": "application/json" } : undefined,
+                body: force ? "{}" : undefined,
+            });
+            const result = await response.json();
+            if (!response.ok || !result.ok) throw new Error(result.error || "Could not load Analysis data.");
+            const data = result.data || {};
+            popup.document.getElementById("analysis-status").textContent = data.updated
+                ? `Updated ${data.updated}` : "Not updated";
+            const tables = popup.document.getElementById("analysis-tables");
+            tables.replaceChildren();
+            const financialRows = Object.entries(data.financial_statements || {}).map(([key, points]) => {
+                const metadata = data.series_meta?.[key] || {};
+                const unit = typeof metadata.unit === "number"
+                    ? analysisUnitLabel(metadata.unit)
+                    : metadata.unit;
+                return { label: metadata.label || key, unit, points };
+            });
+            renderAnalysisTable(tables, "Selected financials", financialRows, null, value => value);
+            renderAnalysisTable(tables, "Consensus", [
+                { label: "목표주가", unit: "원", points: data.consensus?.target_price || [] },
+                { label: "투자의견", unit: "점수", points: data.consensus?.investment_opinion || [] },
+            ], null, value => value);
+            popup.document.getElementById("analysis-error").textContent = data.refresh_error
+                ? `Showing saved data; refresh failed: ${data.refresh_error}` : "";
+        } catch (error) {
+            popup.document.getElementById("analysis-error").textContent = error.message || "Could not load Analysis data.";
+        } finally {
+            updateButton.disabled = false;
+        }
+    };
+    updateButton.addEventListener("click", () => refresh(true));
+    refresh(false);
+}
+
+function openParentProfile(button) {
+    const code = button.dataset.code;
+    if (!code) return;
+    window.open(`/api/profile-page/${encodeURIComponent(code)}`, `profile-${code}`, popupWindowFeatures());
+}
+
 function openLlmResearchWindow(dialog) {
     if (window.matchMedia("(max-width: 700px)").matches) {
         dialog.showModal();
@@ -589,16 +711,10 @@ function openLlmResearchWindow(dialog) {
     const objectId = dialog.dataset.objectId;
     const windowName = `llm-research-${objectType}-${objectId}`
         .replace(/[^a-zA-Z0-9_-]/g, "-");
-    const popupHeight = Math.round(window.screen.availHeight * 0.8);
-    const popupWidth = Math.round(window.screen.availWidth * 0.8);
-    const popupLeft = window.screen.availLeft
-        + Math.max(0, window.screen.availWidth - popupWidth);
-    const popupTop = window.screen.availTop
-        + Math.round(window.screen.availHeight * 0.1);
     const researchWindow = window.open(
         "",
         windowName,
-        `popup=yes,width=${popupWidth},height=${popupHeight},left=${popupLeft},top=${popupTop},resizable=yes,scrollbars=yes`
+        popupWindowFeatures()
     );
     if (!researchWindow) {
         dialog.showModal();
@@ -659,19 +775,10 @@ function openLlmResearchWindow(dialog) {
 function openPlotWindow(button, plotType) {
     const template = document.getElementById(button.getAttribute("aria-controls"));
     if (!template) return;
-    const mobileViewport = window.matchMedia("(max-width: 700px)").matches;
-    const popupWidth = Math.round(window.screen.availWidth * (mobileViewport ? 1 : 0.8));
-    const popupHeight = Math.round(window.screen.availHeight * (mobileViewport ? 1 : 0.7));
-    const popupLeft = window.screen.availLeft
-        + Math.max(0, (window.screen.availWidth - popupWidth) / 2);
-    const popupTop = window.screen.availTop
-        + Math.round(window.screen.availHeight * 0.1);
     const plotWindow = window.open(
         "",
         `${plotType}-plot-${template.id}`,
-        mobileViewport
-            ? undefined
-            : `popup=yes,width=${popupWidth},height=${popupHeight},left=${popupLeft},top=${popupTop},resizable=yes,scrollbars=yes`
+        popupWindowFeatures()
     );
     if (!plotWindow) return;
 
@@ -705,22 +812,11 @@ const plotStatusStyle = `.plot-status {
 function openCatPlotWindow(button) {
     const objectType = button.dataset.objectType;
     const objectKey = button.dataset.objectId;
-    const popupWidth = Math.round(Math.min(
-        window.screen.availWidth * 0.8,
-        window.outerWidth * 0.9
-    ));
-    const popupHeight = Math.round(Math.min(
-        window.screen.availHeight * 0.7,
-        window.outerHeight * 0.8
-    ));
-    const popupLeft = window.screenX
-        + Math.max(0, (window.outerWidth - popupWidth) / 2);
-    const popupTop = window.screenY
-        + Math.max(0, (window.outerHeight - popupHeight) / 2);
+    const popupFeatures = popupWindowFeatures();
     const plotWindow = window.open(
         "",
         `cat-plot-${objectType}-${objectKey}`,
-        `popup=yes,width=${popupWidth},height=${popupHeight},left=${popupLeft},top=${popupTop},resizable=yes,scrollbars=yes`
+        popupFeatures
     );
     if (!plotWindow) return;
 
@@ -836,19 +932,10 @@ function openCatPlotWindow(button) {
 
 function openMvPlotWindow(button) {
     const code = button.dataset.code;
-    const mobileViewport = window.matchMedia("(max-width: 700px)").matches;
-    const popupWidth = Math.round(window.screen.availWidth * (mobileViewport ? 1 : 0.85));
-    const popupHeight = Math.round(window.screen.availHeight * (mobileViewport ? 1 : 0.8));
-    const popupLeft = window.screen.availLeft
-        + Math.max(0, (window.screen.availWidth - popupWidth) / 2);
-    const popupTop = window.screen.availTop
-        + Math.round(window.screen.availHeight * 0.08);
     const plotWindow = window.open(
         "",
         `mv-plot-${code}`,
-        mobileViewport
-            ? undefined
-            : `popup=yes,width=${popupWidth},height=${popupHeight},left=${popupLeft},top=${popupTop},resizable=yes,scrollbars=yes`
+        popupWindowFeatures()
     );
     if (!plotWindow) return;
 
@@ -894,17 +981,10 @@ function openFhPlotWindow(button) {
     const type = button.dataset.objectType;
     const plotKey = button.dataset.objectId;
     if (!type || !plotKey) return;
-    const mobileViewport = window.matchMedia("(max-width: 700px)").matches;
-    const popupWidth = Math.round(window.screen.availWidth * (mobileViewport ? 1 : 0.85));
-    const popupHeight = Math.round(window.screen.availHeight * (mobileViewport ? 1 : 0.8));
-    const popupLeft = window.screen.availLeft + Math.round((window.screen.availWidth - popupWidth) / 2);
-    const popupTop = window.screen.availTop + Math.round(window.screen.availHeight * 0.08);
     const plotWindow = window.open(
         "",
         `fh-plot-${plotKey}`,
-        mobileViewport
-            ? undefined
-            : `popup=yes,width=${popupWidth},height=${popupHeight},left=${popupLeft},top=${popupTop},resizable=yes,scrollbars=yes`
+        popupWindowFeatures()
     );
     if (!plotWindow) return;
     plotWindow.document.open();
@@ -1179,6 +1259,12 @@ document.addEventListener("DOMContentLoaded", () => {
         button.title = "Foreign holding plot (f)";
         button.addEventListener("click", () => openFhPlotWindow(button));
     });
+    document.querySelectorAll(".analysis-popup-link").forEach(button => {
+        button.addEventListener("click", () => openAnalysisWindow(button));
+    });
+    document.querySelectorAll(".analysis-profile-link").forEach(button => {
+        button.addEventListener("click", () => openParentProfile(button));
+    });
 
     document.addEventListener("keydown", event => {
         const target = event.target;
@@ -1188,7 +1274,9 @@ document.addEventListener("DOMContentLoaded", () => {
         );
         if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || typing) return;
         const key = event.key.toLowerCase();
-        const button = key === "r"
+        const button = key === "a"
+            ? document.querySelector(".analysis-popup-link, .analysis-profile-link")
+            : key === "r"
             ? document.querySelector(".roma-plot-link")
             : key === "m"
                 ? document.querySelector(".mv-plot-link")
@@ -1199,7 +1287,11 @@ document.addEventListener("DOMContentLoaded", () => {
                         : null;
         if (button) {
             event.preventDefault();
-            if (key === "r") openRomaPlotWindow(button);
+            if (key === "a") {
+                if (button.classList.contains("analysis-profile-link")) openParentProfile(button);
+                else openAnalysisWindow(button);
+            }
+            else if (key === "r") openRomaPlotWindow(button);
             else if (key === "m") openMvPlotWindow(button);
             else if (key === "f") openFhPlotWindow(button);
             else openCatPlotWindow(button);

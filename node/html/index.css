@@ -376,8 +376,8 @@ body {
 }
 
 #model-list-plot-chart {
-    height: min(55vh, 700px);
-    min-height: 420px;
+    height: min(80vh, 1000px);
+    min-height: 600px;
     background: #fff;
 }
 

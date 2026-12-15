@@ -36,6 +36,8 @@
 }
 
 .roma-plot-link,
+.analysis-popup-link,
+.analysis-profile-link,
 .cat-plot-link,
 .mv-plot-link,
 .fh-plot-link {
@@ -49,6 +51,8 @@
 }
 
 .roma-plot-link:hover,
+.analysis-popup-link:hover,
+.analysis-profile-link:hover,
 .cat-plot-link:hover,
 .mv-plot-link:hover,
 .fh-plot-link:hover { background: #f1f5f9; }
