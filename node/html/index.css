@@ -368,11 +368,15 @@ body {
 }
 
 #fg-chart-page { padding: 18px; max-width: 1500px; margin: 0 auto; }
+#rates-page { padding: 18px; max-width: 1500px; margin: 0 auto; }
+#rates-page .fg-chart { height: 310px; }
+.rates-reference-image { display: block; width: 100%; height: auto; }
+.rates-reference-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.rates-reference-grid .fg-card h2 { margin-bottom: 10px; }
 .fg-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
 .fg-header h1 { margin: 0; font-size: 25px; }
 .fg-header p { margin: 4px 0 12px; color: #69717c; }
 .fg-updated { color: #69717c; font-size: 13px; white-space: nowrap; }
-.fg-summary { display: grid; grid-template-columns: repeat(4, minmax(120px, 1fr)); gap: 10px; margin: 8px 0 14px; }
 .fg-stat, .fg-card { background: #fff; border: 1px solid #e3e6eb; border-radius: 8px; }
 .fg-stat { padding: 12px 15px; display: flex; flex-direction: column; gap: 4px; }
 .fg-stat span { color: #68717d; font-size: 12px; }
@@ -382,17 +386,26 @@ body {
 .fg-card h2 { margin: 0; font-size: 16px; }
 .fg-card h2 small { color: #737b86; font-size: 12px; font-weight: 400; }
 .fg-wide { grid-column: 1 / -1; }
-.fg-gauge { height: 230px; }
+.fg-gauge { height: 140px; }
 .fg-small-chart { height: 280px; }
 .fg-chart { height: 330px; }
-.fg-notes { color: #59616d; font-size: 12px; line-height: 1.4; }
-.fg-notes p { margin: 5px 0; }
+.fg-score-label { margin-top: 8px; color: #303640; font-size: 22px; font-weight: 700; }
+.fg-market-number { margin: 10px 0 0; color: #303640; font-size: 25px; font-weight: 700; }
+.fg-market-stats { display: flex; min-height: 250px; flex-direction: column; justify-content: flex-start; gap: 18px; padding: 22px 18px; text-align: left; }
+.fg-market-stats div { display: flex; flex-direction: column; gap: 4px; }
+.fg-market-stats span { color: #68717d; font-size: 13px; }
+.fg-market-stats strong { color: #303640; font-size: 22px; }
+.fg-source { margin-top: 4px; color: #69717c; font-size: 12px; }
+.fg-source a { color: #315f9b; }
+.fg-flow-summary { margin: 8px 2px 0; color: #69717c; font-size: 13px; }
+.fg-notes { color: #59616d; font-size: 15px; line-height: 1.55; }
+.fg-notes p { margin: 8px 0; }
 .fg-method { color: #69717c; font-size: 12px; margin: 12px 2px; }
 @media (max-width: 720px) {
-    #fg-chart-page { padding: 12px 8px; }
-    .fg-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #fg-chart-page, #rates-page { padding: 12px 8px; }
     .fg-grid { grid-template-columns: 1fr; }
     .fg-wide { grid-column: auto; }
+    .rates-reference-grid { grid-template-columns: 1fr; }
     .fg-header { align-items: flex-start; }
     .fg-header h1 { font-size: 21px; }
 }

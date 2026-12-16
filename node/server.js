@@ -162,6 +162,17 @@ const SERVER_TASK_SCRIPT = path.join(__dirname, "../../build/tools/server_tasks.
 // Profile and segment PNGs are synced into the shared data project.
 // Serve only named PNG files from the market plot directory.
 const QP_PLOTS_ROOT = path.resolve(__dirname, "../market/plots");
+const MARKET_REFS_ROOT = path.resolve(__dirname, "../market/refs");
+app.get("/market/refs/US10Y_bond_rates_longer_period.png", (req, res, next) => {
+    res.sendFile("US10Y_bond_rates_longer_period.png", { root: MARKET_REFS_ROOT }, error => {
+        if (error) next(error);
+    });
+});
+app.get("/market/refs/KOR_USD_longer_period.png", (req, res, next) => {
+    res.sendFile("KOR_USD_longer_period.png", { root: MARKET_REFS_ROOT }, error => {
+        if (error) next(error);
+    });
+});
 app.get("/plots/:filename", (req, res, next) => {
     const { filename } = req.params;
     if (!/^[A-Za-z0-9_-]+\.png$/.test(filename)) {
@@ -194,6 +205,19 @@ app.get("/api/kospi-fear-greed", async (req, res) => {
     } catch (error) {
         console.error("Could not load KOSPI Fear & Greed data:", error);
         return res.status(502).json({ error: error.message || "KOSPI Fear & Greed data is unavailable." });
+    }
+});
+let ratesDataRequest = null;
+app.get("/api/rates", async (req, res) => {
+    try {
+        if (!ratesDataRequest) {
+            ratesDataRequest = runServerTask(req, { action: "rates_data" }, "Rates and FX data")
+                .finally(() => { ratesDataRequest = null; });
+        }
+        return res.json(await ratesDataRequest);
+    } catch (error) {
+        console.error("Could not load rates and FX data:", error);
+        return res.status(502).json({ error: error.message || "Rates and FX data is unavailable." });
     }
 });
 app.use("/build", (req, res, next) => {

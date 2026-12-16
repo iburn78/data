@@ -15,18 +15,34 @@
     <section id="fg-chart-page" hidden aria-label="KOSPI Fear and Greed chart">
         <header class="fg-header">
             <div><h1>KOSPI Fear &amp; Greed</h1><p>Market sentiment and its underlying signals</p></div>
-            <div id="fg-updated" class="fg-updated">Updated —</div>
+            <div id="fg-generated" class="fg-updated">Generated —</div>
         </header>
-        <div id="fg-summary" class="fg-summary"></div>
         <div class="fg-grid">
-            <article class="fg-card"><h2>Fear &amp; Greed score <small>0–100</small></h2><div id="fg-score-chart" class="fg-gauge"></div></article>
-            <article class="fg-card"><h2>Score history <small>index</small></h2><div id="fg-history-chart" class="fg-small-chart"></div></article>
-            <article class="fg-card fg-wide"><h2>KOSPI <small>index points · latest 30 sessions</small></h2><div id="fg-kospi-chart" class="fg-chart"></div></article>
-            <article class="fg-card"><h2>Sentiment components <small>score · 0–100</small></h2><div id="fg-components-chart" class="fg-small-chart"></div><div id="fg-component-notes" class="fg-notes"></div></article>
-            <article class="fg-card"><h2>Investor flows <small>KRW 100 million · daily</small></h2><div id="fg-flows-chart" class="fg-small-chart"></div></article>
-            <article class="fg-card"><h2>Investor flows <small>KRW 100 million · latest 5 / 20 sessions</small></h2><div id="fg-forces-chart" class="fg-small-chart"></div></article>
+            <article class="fg-card fg-wide"><h2>Fear &amp; Greed score <small>0–100</small></h2><div id="fg-score-label" class="fg-score-label"></div><div id="fg-score-chart" class="fg-gauge"></div></article>
+            <article class="fg-card fg-wide"><h2>Score history <small>left: oldest · right: most recent</small></h2><div id="fg-history-chart" class="fg-chart"></div></article>
+            <article class="fg-card fg-wide"><h2>Sentiment components <small>score · 0–100</small></h2><div id="fg-components-chart" class="fg-small-chart"></div><div id="fg-component-notes" class="fg-notes"></div></article>
+            <article class="fg-card fg-wide"><h2>Investor flows <small>KRW 100 million · daily</small></h2><div id="fg-flows-chart" class="fg-chart"></div><p id="fg-flow-summary" class="fg-flow-summary"></p></article>
+            <article class="fg-card fg-wide"><h2>Three forces <small>KRW 100 million · latest 5 / 20 sessions</small></h2><div id="fg-forces-chart" class="fg-chart"></div></article>
+            <article class="fg-card"><h2>KOSPI <small>index points · latest 30 sessions</small></h2><div id="fg-kospi-current" class="fg-market-number"></div><div id="fg-kospi-chart" class="fg-small-chart"></div></article>
+            <article class="fg-card fg-market-stats">
+                <div><span>KOSPI change (%)</span><strong id="fg-kospi-change"></strong></div>
+                <div><span>KOSPI today rank (60 days)</span><strong id="fg-kospi-rank"></strong></div>
+                <div><span>KOR/USD</span><strong id="fg-usdkrw-value"></strong><small class="fg-source">Source: <a href="https://feargreedchart.com/" target="_blank" rel="noopener noreferrer">feargreedchart.com</a></small></div>
+            </article>
         </div>
         <p id="fg-method" class="fg-method"></p>
+    </section>
+    <section id="rates-page" hidden aria-label="Interest rates and foreign exchange">
+        <header class="fg-header"><div><h1>Rates &amp; FX</h1><p>Government bond yields and Korean won / US dollar</p></div><div id="rates-updated" class="fg-updated">Updated —</div></header>
+        <div class="fg-grid">
+            <article class="fg-card fg-wide"><h2>Korean government bond yields <small>percent</small></h2><div id="kr-rates-chart" class="fg-chart"></div></article>
+            <article class="fg-card fg-wide"><h2>US Treasury yields <small>percent</small></h2><div id="us-rates-chart" class="fg-chart"></div></article>
+            <article class="fg-card fg-wide"><h2>KOR/USD <small>KRW per USD</small></h2><div id="kor-usd-chart" class="fg-chart"></div></article>
+        </div>
+        <div class="rates-reference-grid">
+            <article class="fg-card"><h2>US10Y bond rates from late 1990 - 2026</h2><img class="rates-reference-image" src="/market/refs/US10Y_bond_rates_longer_period.png" alt="US 10 year bond rates from late 1990 to 2026"></article>
+            <article class="fg-card"><h2>KOR_USD from XXXX-YYYY</h2><img class="rates-reference-image" src="/market/refs/KOR_USD_longer_period.png" alt="KOR/USD exchange rate over a longer period"></article>
+        </div>
     </section>
     <section id="qp-market-plot" hidden aria-label="Market sentiment plot">
         <div class="qp-plot-controls">

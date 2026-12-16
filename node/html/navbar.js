@@ -26,6 +26,36 @@
         nav.appendChild(link);
     }
 
+    const marketMenu = document.createElement("details");
+    marketMenu.className = "nav-dropdown";
+    marketMenu.addEventListener("pointerleave", event => {
+        if (event.pointerType === "mouse") marketMenu.open = false;
+    });
+    const marketSummary = document.createElement("summary");
+    marketSummary.className = "nav-link nav-dropdown-summary";
+    marketSummary.textContent = "Mkt";
+    marketMenu.appendChild(marketSummary);
+    const marketItems = document.createElement("div");
+    marketItems.className = "nav-dropdown-items";
+    const fgLink = document.createElement("a");
+    fgLink.className = "nav-link nav-dropdown-link";
+    fgLink.href = "/#fg-chart";
+    fgLink.dataset.section = "fg-chart";
+    fgLink.textContent = "(F)G chart";
+    fgLink.target = "_blank";
+    fgLink.rel = "noopener";
+    marketItems.appendChild(fgLink);
+    const ratesLink = document.createElement("a");
+    ratesLink.className = "nav-link nav-dropdown-link";
+    ratesLink.href = "/#rates";
+    ratesLink.dataset.section = "rates";
+    ratesLink.textContent = "(R)ates";
+    ratesLink.target = "_blank";
+    ratesLink.rel = "noopener";
+    marketItems.appendChild(ratesLink);
+    marketMenu.appendChild(marketItems);
+    nav.appendChild(marketMenu);
+
     const infoMenu = document.createElement("details");
     infoMenu.className = "nav-dropdown";
     infoMenu.addEventListener("pointerleave", event => {
@@ -60,28 +90,6 @@
     infoMenu.appendChild(infoItems);
     nav.appendChild(infoMenu);
 
-    const marketMenu = document.createElement("details");
-    marketMenu.className = "nav-dropdown";
-    marketMenu.addEventListener("pointerleave", event => {
-        if (event.pointerType === "mouse") marketMenu.open = false;
-    });
-    const marketSummary = document.createElement("summary");
-    marketSummary.className = "nav-link nav-dropdown-summary";
-    marketSummary.textContent = "Mkt";
-    marketMenu.appendChild(marketSummary);
-    const marketItems = document.createElement("div");
-    marketItems.className = "nav-dropdown-items";
-    const fgLink = document.createElement("a");
-    fgLink.className = "nav-link nav-dropdown-link";
-    fgLink.href = "/#fg-chart";
-    fgLink.dataset.section = "fg-chart";
-    fgLink.textContent = "(F)G chart";
-    fgLink.target = "_blank";
-    fgLink.rel = "noopener";
-    marketItems.appendChild(fgLink);
-    marketMenu.appendChild(marketItems);
-    nav.appendChild(marketMenu);
-
     document.addEventListener("keydown", event => {
         const target = event.target;
         const typing = target instanceof Element && (
@@ -96,6 +104,7 @@
             c: "components",
             v: "valuechains",
             f: "fg-chart",
+            r: "rates",
         }[event.key.toLowerCase()];
         if (!section) return;
 
