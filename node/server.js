@@ -160,28 +160,22 @@ const BUILD_ROOT = path.join(ROOT, "build");
 const SERVER_TASK_SCRIPT = path.join(__dirname, "../../build/tools/server_tasks.py");
 
 // Profile and segment PNGs are synced into the shared data project.
-// Serve only named PNG files from the market plot directory.
+// Serve files from the market plot and reference directories.
 const QP_PLOTS_ROOT = path.resolve(__dirname, "../market/plots");
 const MARKET_REFS_ROOT = path.resolve(__dirname, "../market/refs");
-app.get("/market/refs/US10Y_bond_rates_longer_period.png", (req, res, next) => {
-    res.sendFile("US10Y_bond_rates_longer_period.png", { root: MARKET_REFS_ROOT }, error => {
-        if (error) next(error);
-    });
-});
-app.get("/market/refs/KOR_USD_longer_period.png", (req, res, next) => {
-    res.sendFile("KOR_USD_longer_period.png", { root: MARKET_REFS_ROOT }, error => {
-        if (error) next(error);
-    });
-});
-app.get("/plots/:filename", (req, res, next) => {
+function sendMarketFile(root, req, res, next) {
     const { filename } = req.params;
-    if (!/^[A-Za-z0-9_-]+\.png$/.test(filename)) {
+    if (!filename || filename === "." || filename === ".." || /[\\/\0]/.test(filename)) {
         return res.sendStatus(400);
     }
-    res.sendFile(filename, { root: QP_PLOTS_ROOT }, error => {
+    res.sendFile(filename, { root }, error => {
         if (error) next(error);
     });
-});
+}
+app.get("/market/refs/:filename", (req, res, next) =>
+    sendMarketFile(MARKET_REFS_ROOT, req, res, next));
+app.get("/plots/:filename", (req, res, next) =>
+    sendMarketFile(QP_PLOTS_ROOT, req, res, next));
 
 app.get(["/", "/index.html"], (req, res) => {
     res.sendFile(path.join(ROOT, "index.html"));

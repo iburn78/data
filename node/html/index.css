@@ -373,6 +373,7 @@ body {
 .rates-reference-image { display: block; width: 100%; height: auto; }
 .rates-reference-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
 .rates-reference-grid .fg-card h2 { margin-bottom: 10px; }
+.rates-reference-image { cursor: zoom-in; }
 .fg-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
 .fg-header h1 { margin: 0; font-size: 25px; }
 .fg-header p { margin: 4px 0 12px; color: #69717c; }

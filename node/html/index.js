@@ -164,6 +164,42 @@ function hideRatesPage() {
     document.getElementById("rates-page").hidden = true;
 }
 
+function openRatesImage(image) {
+    const popupWidth = Math.round(window.screen.availWidth * 0.85);
+    const popupHeight = Math.round(window.screen.availHeight * 0.8);
+    const popupLeft = window.screen.availLeft + Math.round((window.screen.availWidth - popupWidth) / 2);
+    const popupTop = window.screen.availTop + Math.round(window.screen.availHeight * 0.08);
+    const features = `popup=yes,width=${popupWidth},height=${popupHeight},left=${popupLeft},top=${popupTop},resizable=yes,scrollbars=yes`;
+    const popup = window.open("", `rates-image-${image.src.split("/").pop()}`, features);
+    if (!popup) return;
+
+    const title = image.closest("article")?.querySelector("h2")?.textContent.trim() || image.alt;
+    popup.document.open();
+    popup.document.write("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"></head><body></body></html>");
+    popup.document.close();
+    popup.document.title = title;
+    popup.document.documentElement.style.cssText = "width:100%;height:100%;margin:0;background:#111";
+    popup.document.body.style.cssText = "width:100%;height:100%;margin:0;display:grid;place-items:center;overflow:hidden";
+    const expanded = popup.document.createElement("img");
+    expanded.src = image.src;
+    expanded.alt = image.alt;
+    expanded.style.cssText = "display:block;width:100%;height:100%;object-fit:contain";
+    popup.document.body.appendChild(expanded);
+}
+
+document.addEventListener("click", event => {
+    const image = event.target.closest?.(".rates-reference-image");
+    if (image) openRatesImage(image);
+});
+
+document.addEventListener("keydown", event => {
+    const image = event.target.closest?.(".rates-reference-image");
+    if (image && (event.key === "Enter" || event.key === " ")) {
+        event.preventDefault();
+        openRatesImage(image);
+    }
+});
+
 async function showRatesPage() {
     hideQPMarketPlot(); hideFGChart(); hideRatesPage(); hideSearchHelp(); hideListPlot();
     document.getElementById("file-list").replaceChildren();
