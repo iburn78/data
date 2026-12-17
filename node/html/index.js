@@ -158,10 +158,16 @@ function hideQPMarketPlot() {
 
 function hideFGChart() {
     document.getElementById("fg-chart-page").hidden = true;
+    document.getElementById("rates-page").hidden = true;
+    document.getElementById("flows-page").hidden = true;
 }
 
 function hideRatesPage() {
     document.getElementById("rates-page").hidden = true;
+}
+
+function hideFlowsPage() {
+    document.getElementById("flows-page").hidden = true;
 }
 
 function openRatesImage(image) {
@@ -201,7 +207,7 @@ document.addEventListener("keydown", event => {
 });
 
 async function showRatesPage() {
-    hideQPMarketPlot(); hideFGChart(); hideRatesPage(); hideSearchHelp(); hideListPlot();
+    hideQPMarketPlot(); hideFGChart(); hideRatesPage(); hideFlowsPage(); hideSearchHelp(); hideListPlot();
     document.getElementById("file-list").replaceChildren();
     document.getElementById("content").replaceChildren();
     document.getElementById("list-actions").hidden = true;
@@ -259,6 +265,51 @@ async function showRatesPage() {
         draw("us-rates-chart", data.us_bonds || [], "Yield", "%", ["US1Y", "US10Y", "US30Y"]);
         draw("kor-usd-chart", data.kor_usd_fx || [], "KRW per USD", "KRW", ["Close"]);
     } catch (error) { updated.textContent = error.message || "Could not load rates and FX data."; }
+}
+
+async function showFlowsPage() {
+    hideQPMarketPlot(); hideFGChart(); hideRatesPage(); hideFlowsPage(); hideSearchHelp(); hideListPlot();
+    document.getElementById("file-list").replaceChildren();
+    document.getElementById("content").replaceChildren();
+    document.getElementById("list-actions").hidden = true;
+    const page = document.getElementById("flows-page");
+    page.hidden = false;
+    const updated = document.getElementById("flows-updated");
+    updated.textContent = "Loading…";
+    try {
+        const [Plotly, response] = await Promise.all([loadPlotly(), fetch("/api/market-flows")]);
+        if (!response.ok) throw new Error("Could not load market flows data.");
+        const data = await response.json();
+        const date = data.meta?.downloaded_at ? new Date(data.meta.downloaded_at) : null;
+        updated.textContent = date && !Number.isNaN(date.valueOf())
+            ? `Updated ${new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date)}`
+            : "Updated —";
+        const base = { paper_bgcolor: "#fff", plot_bgcolor: "#fff", font: { color: "#252a31", family: "-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" }, margin: { l: 68, r: 64, t: 58, b: 48 }, autosize: true };
+        const config = { responsive: true, displaylogo: false };
+        const colors = ["#315f9b", "#d1664d", "#55946c"];
+        const rows = key => data[key] || [];
+        const trace = (records, key, label, i, axis = "y", divisor = 1) => ({
+            type: "scatter", mode: "lines", name: label,
+            x: records.map(row => row["일자"]),
+            y: records.map(row => { const value = row[key]; return value == null ? null : Number(String(value).replaceAll(",", "")) / divisor; }),
+            yaxis: axis, connectgaps: false,
+            line: { color: colors[i % colors.length], width: 1.8 },
+            hovertemplate: `%{x}<br>${label}: %{y:,.3f}<extra></extra>`,
+        });
+        const draw = (element, records, keys, title, rightTitle = null) => {
+            const layout = {
+                ...base,
+                xaxis: { title: "Date", type: "date", tickformat: "%Y-%m" },
+                yaxis: { title, separatethousands: true },
+                legend: { orientation: "h", y: 1.14, x: 0 }, height: 330,
+            };
+            if (rightTitle) layout.yaxis2 = { title: rightTitle, overlaying: "y", side: "right", separatethousands: true };
+            Plotly.newPlot(element, keys.map(([key, label, axis, divisor], i) => trace(records, key, label, i, axis, divisor)), layout, config);
+        };
+        draw("market-fund-trend-chart", rows("market_fund_trend"), [["투자자예탁금", "투자자예탁금", "y", 1e6], ["장내파생상품 거래예수금", "장내파생상품 거래예수금", "y", 1e6]], "조원");
+        draw("margin-financing-trend-chart", rows("margin_financing_trend"), [["신용융자 전체", "전체", "y", 1e6], ["신용융자 유가증권", "Kospi", "y", 1e6], ["신용융자 코스닥", "Kosdaq", "y", 1e6]], "조원");
+        draw("stock-lending-trend-chart", rows("stock_lending_trend"), [["잔고주수", "잔고주수", "y", 1], ["잔고금액", "잔고금액", "y2", 1e6]], "Shares", "조원");
+    } catch (error) { updated.textContent = error.message || "Could not load market flows data."; }
 }
 
 async function showFGChart() {
@@ -1620,6 +1671,8 @@ if (section === "manual") {
     showFGChart();
 } else if (section === "rates") {
     showRatesPage();
+} else if (section === "flows") {
+    showFlowsPage();
 } else if (section && sections[section]) {
     showFiles(section);
 }

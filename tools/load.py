@@ -1,7 +1,7 @@
 #%% 
 from pathlib import Path
-from datetime import datetime
 from functools import lru_cache
+import json
 import os
 import pandas as pd
 
@@ -46,21 +46,12 @@ def get_volumes():
 @lru_cache(maxsize=1)
 def load_foreign_holding_data():
     """Load the latest FH snapshot once per process; never generate missing data."""
-    snapshots = {}
-    for path in MARKET_DIR.glob("fh_*.feather"):
-        timestamp = path.name[len("fh_"):-len(".feather")]
-        try:
-            datetime.strptime(timestamp, "%Y-%m-%d_%H%M")
-        except ValueError:
-            continue
-        snapshots[timestamp] = path
-    if not snapshots:
-        return pd.DataFrame(dtype=float), None
-
-    timestamp = max(snapshots)
+    meta = json.loads((MARKET_DIR / "financials_meta.json").read_text(encoding="utf-8"))
+    timestamp = meta["fh_snapshot"]["timestamp"]
+    path = MARKET_DIR / "snapshot_foreignholdings.feather"
     try:
-        fh_df = pd.read_feather(snapshots[timestamp]).set_index("Date")
-    except (OSError, EOFError, ValueError):
+        fh_df = pd.read_feather(path).set_index("Date")
+    except (OSError, EOFError, ValueError, KeyError):
         return pd.DataFrame(dtype=float), None
 
     fh_df.index = pd.to_datetime(fh_df.index, errors="coerce")

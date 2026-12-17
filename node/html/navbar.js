@@ -41,7 +41,7 @@
     fgLink.className = "nav-link nav-dropdown-link";
     fgLink.href = "/#fg-chart";
     fgLink.dataset.section = "fg-chart";
-    fgLink.textContent = "(F)G chart";
+    fgLink.textContent = "(G) chart";
     fgLink.target = "_blank";
     fgLink.rel = "noopener";
     marketItems.appendChild(fgLink);
@@ -53,6 +53,14 @@
     ratesLink.target = "_blank";
     ratesLink.rel = "noopener";
     marketItems.appendChild(ratesLink);
+    const flowsLink = document.createElement("a");
+    flowsLink.className = "nav-link nav-dropdown-link";
+    flowsLink.href = "/#flows";
+    flowsLink.dataset.section = "flows";
+    flowsLink.textContent = "(F)lows";
+    flowsLink.target = "_blank";
+    flowsLink.rel = "noopener";
+    marketItems.appendChild(flowsLink);
     marketMenu.appendChild(marketItems);
     nav.appendChild(marketMenu);
 
@@ -103,8 +111,9 @@
             p: "profiles",
             c: "components",
             v: "valuechains",
-            f: "fg-chart",
+            g: "fg-chart",
             r: "rates",
+            f: "flows",
         }[event.key.toLowerCase()];
         if (!section) return;
 

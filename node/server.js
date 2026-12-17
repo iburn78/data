@@ -214,6 +214,19 @@ app.get("/api/rates", async (req, res) => {
         return res.status(502).json({ error: error.message || "Rates and FX data is unavailable." });
     }
 });
+let marketFlowsRequest = null;
+app.get("/api/market-flows", async (req, res) => {
+    try {
+        if (!marketFlowsRequest) {
+            marketFlowsRequest = runServerTask(req, { action: "market_flows_data" }, "Market flows data")
+                .finally(() => { marketFlowsRequest = null; });
+        }
+        return res.json(await marketFlowsRequest);
+    } catch (error) {
+        console.error("Could not load market flows data:", error);
+        return res.status(502).json({ error: error.message || "Market flows data is unavailable." });
+    }
+});
 app.use("/build", (req, res, next) => {
     let requestedPath;
     try {
