@@ -1,0 +1,173 @@
+{
+  "score": 14,
+  "label": "Extreme Fear",
+  "updated": "2026-12-17 12:53",
+  "kospi": {
+    "level": 5039.69,
+    "change_pct": -1.784,
+    "today_rank_60d": 35,
+    "recent_30d": [
+      5683.8,
+      5383.8,
+      5059.69,
+      5018.85,
+      5239.13,
+      5375.36,
+      5342.73,
+      5290.53,
+      5100.5,
+      4968.48,
+      5067.44,
+      5137.89,
+      4869.96,
+      4708.54,
+      5006.03,
+      4697.51,
+      4711.21,
+      4915.68,
+      5221.17,
+      5284.58,
+      5348.86,
+      5518.27,
+      5241.55,
+      5223.94,
+      5328.41,
+      5260.88,
+      5351.09,
+      5064.32,
+      5131.24,
+      5039.69
+    ]
+  },
+  "usd_krw": 1353.45,
+  "components": [
+    {
+      "name": "Market Momentum",
+      "weight": 25,
+      "score": 6,
+      "note": "KOSPI is 22.2% below its 125-day moving average — a weak reading versus the past two years' distribution."
+    },
+    {
+      "name": "Volatility",
+      "weight": 25,
+      "score": 22,
+      "note": "Downside volatility sits at the 78% rank of its two-year history — turbulence is elevated."
+    },
+    {
+      "name": "Safe-Haven Demand",
+      "weight": 25,
+      "score": 22,
+      "note": "The won has moved 1.53% against the dollar over 20 sessions — a notable weakening."
+    },
+    {
+      "name": "Foreign Investor Flow",
+      "weight": 25,
+      "score": 7,
+      "note": "Overseas investors are net sellers on balance — 7% rank on cumulative 20-session net flow."
+    }
+  ],
+  "foreign_flow": {
+    "latest_net": -8888,
+    "trend_5d": -78708,
+    "recent": [
+      {
+        "date": "2026-12-03",
+        "individual": -22751,
+        "foreign": 6490,
+        "institution": 6896,
+        "net": 6490
+      },
+      {
+        "date": "2026-12-04",
+        "individual": -5069,
+        "foreign": -10103,
+        "institution": 5657,
+        "net": -10103
+      },
+      {
+        "date": "2026-12-07",
+        "individual": 81,
+        "foreign": -5946,
+        "institution": -3034,
+        "net": -5946
+      },
+      {
+        "date": "2026-12-08",
+        "individual": -1523,
+        "foreign": -10579,
+        "institution": 2910,
+        "net": -10579
+      },
+      {
+        "date": "2026-12-09",
+        "individual": 3396,
+        "foreign": -9126,
+        "institution": -3772,
+        "net": -9126
+      },
+      {
+        "date": "2026-12-10",
+        "individual": -5043,
+        "foreign": -5501,
+        "institution": 1008,
+        "net": -5501
+      },
+      {
+        "date": "2026-12-11",
+        "individual": 23093,
+        "foreign": -26599,
+        "institution": -5178,
+        "net": -26599
+      },
+      {
+        "date": "2026-12-14",
+        "individual": -3871,
+        "foreign": -9638,
+        "institution": 4137,
+        "net": -9638
+      },
+      {
+        "date": "2026-12-15",
+        "individual": 16974,
+        "foreign": -28082,
+        "institution": 2974,
+        "net": -28082
+      },
+      {
+        "date": "2026-12-16",
+        "individual": -2499,
+        "foreign": -8888,
+        "institution": 2146,
+        "net": -8888
+      }
+    ]
+  },
+  "three_forces": {
+    "window_days": 20,
+    "recent_5d": {
+      "individual": 28654,
+      "foreign": -78708,
+      "institution": 5087
+    },
+    "recent_window": {
+      "individual": -73676,
+      "foreign": -75623,
+      "institution": 5039
+    }
+  },
+  "history": {
+    "prev_close": 18,
+    "week": 31,
+    "month": 19,
+    "year": 40
+  },
+  "errors": null,
+  "meta": {
+    "methodology": "equal-weight 25% × 4; components percentile-ranked over trailing window",
+    "flow_window_note": null,
+    "history_size": 3627,
+    "flow_archive_size": 3645,
+    "backfilled_today": 0,
+    "generated_at_utc": "2026-12-16T12:30:38+00:00"
+  }
+}
