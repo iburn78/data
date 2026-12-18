@@ -223,7 +223,8 @@ async function showRatesPage() {
         updated.textContent = date && !Number.isNaN(date.valueOf())
             ? `Updated ${new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date)} KST`
             : "Updated —";
-        const base = { paper_bgcolor: "#fff", plot_bgcolor: "#fff", font: { color: "#252a31", family: "-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" }, margin: { l: 58, r: 20, t: 62, b: 48 }, autosize: true };
+        const narrow = window.matchMedia("(max-width: 720px)").matches;
+        const base = { paper_bgcolor: "#fff", plot_bgcolor: "#fff", font: { color: "#252a31", family: "-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" }, margin: { l: narrow ? 32 : 44, r: narrow ? 6 : 10, t: 62, b: 48 }, autosize: true };
         const config = { responsive: true, displaylogo: false };
         const plottedSeries = [
             ...["KR1Y", "KR10Y", "KR30Y"].map(key => ({ rows: data.kr_bonds || [], key })),
@@ -284,31 +285,91 @@ async function showFlowsPage() {
         updated.textContent = date && !Number.isNaN(date.valueOf())
             ? `Updated ${new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date)}`
             : "Updated —";
-        const base = { paper_bgcolor: "#fff", plot_bgcolor: "#fff", font: { color: "#252a31", family: "-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" }, margin: { l: 68, r: 64, t: 58, b: 48 }, autosize: true };
+        const narrow = window.matchMedia("(max-width: 720px)").matches;
+        const base = { paper_bgcolor: "#fff", plot_bgcolor: "#fff", font: { color: "#252a31", family: "-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" }, margin: { l: narrow ? 36 : 48, r: narrow ? 30 : 42, t: 58, b: 48 }, autosize: true };
         const config = { responsive: true, displaylogo: false };
         const colors = ["#315f9b", "#d1664d", "#55946c"];
         const rows = key => data[key] || [];
-        const trace = (records, key, label, i, axis = "y", divisor = 1) => ({
-            type: "scatter", mode: "lines", name: label,
-            x: records.map(row => row["일자"]),
-            y: records.map(row => { const value = row[key]; return value == null ? null : Number(String(value).replaceAll(",", "")) / divisor; }),
-            yaxis: axis, connectgaps: false,
-            line: { color: colors[i % colors.length], width: 1.8 },
-            hovertemplate: `%{x}<br>${label}: %{y:,.3f}<extra></extra>`,
-        });
-        const draw = (element, records, keys, title, rightTitle = null) => {
+        const ordered = records => [...records].sort((a, b) => String(a["일자"]).localeCompare(String(b["일자"])));
+        const periodMarkers = records => {
+            const latestDate = ordered(records).map(row => row["일자"]).filter(Boolean).at(-1);
+            if (!latestDate) return { shapes: [], annotations: [] };
+            const latest = new Date(`${latestDate}T00:00:00Z`);
+            const markers = [
+                { days: Number(data.meta?.base_period_days), label: "(b)" },
+                { days: Number(data.meta?.measure_period_days), label: "(m)" },
+            ].filter(item => Number.isFinite(item.days) && item.days > 0).map(item => {
+                const markerDate = new Date(latest);
+                markerDate.setUTCDate(markerDate.getUTCDate() - item.days);
+                return { x: markerDate.toISOString().slice(0, 10), label: item.label };
+            });
+            return {
+                shapes: markers.map(({ x }) => ({ type: "line", xref: "x", yref: "paper", x0: x, x1: x, y0: 0, y1: 1, line: { color: "#d64545", width: 1.5, dash: "dot" } })),
+                annotations: markers.map(({ x, label }) => ({ x, y: 1, xref: "x", yref: "paper", text: label, showarrow: false, yshift: 10, font: { color: "#c83232", size: 12 }, bgcolor: "rgba(255,255,255,0.85)" })),
+            };
+        };
+        const numeric = (row, key, divisor = 1) => {
+            const value = row[key];
+            if (value == null || value === "") return null;
+            const parsed = Number(String(value).replaceAll(",", ""));
+            return Number.isFinite(parsed) ? parsed / divisor : null;
+        };
+        const lineTrace = (records, key, label, i, { axis = "y", divisor = 1, percent = false } = {}) => {
+            const rows = ordered(records);
+            const values = rows.map(row => numeric(row, key, divisor));
+            const lastIndex = values.findLastIndex(value => value !== null);
+            const display = value => {
+                if (percent) return `${value.toFixed(1)}%`;
+                if (key === "잔고주수" && Math.abs(value) >= 1e9) return `${(value / 1e9).toFixed(1)}B`;
+                if (key === "잔고주수" && Math.abs(value) >= 1e6) return `${(value / 1e6).toFixed(1)}M`;
+                return value.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+            };
+            const latestValue = lastIndex >= 0 ? values[lastIndex] : null;
+            const legendLabel = latestValue === null ? label : `${label}(${display(latestValue)})`;
+            return {
+                type: "scatter", mode: "lines", name: legendLabel,
+                x: rows.map(row => row["일자"]), y: values,
+                yaxis: axis, connectgaps: false,
+                line: { color: colors[i % colors.length], width: 1.8 },
+                hovertemplate: `%{x}<br>${label}: %{y:,.3f}${percent ? "%" : ""}<extra></extra>`,
+            };
+        };
+        const ratioRows = () => {
+            const deposits = new Map(rows("market_fund_trend").map(row => [row["일자"], numeric(row, "투자자예탁금")]));
+            return rows("margin_financing_trend").map(row => {
+                const deposit = deposits.get(row["일자"]);
+                const credit = numeric(row, "신용융자 전체");
+                return { ...row, credit_ratio: deposit > 0 && credit !== null ? credit / deposit * 100 : null };
+            });
+        };
+        const flowRatio = ratioRows();
+        const draw = (element, records, keys, title, rightTitle = null, rightAxisOptions = {}) => {
+            const markers = periodMarkers(records);
             const layout = {
                 ...base,
                 xaxis: { title: "Date", type: "date", tickformat: "%Y-%m" },
                 yaxis: { title, separatethousands: true },
-                legend: { orientation: "h", y: 1.14, x: 0 }, height: 330,
+                legend: { orientation: "h", y: 1.14, x: 0 },
+                shapes: markers.shapes, annotations: markers.annotations, height: 310,
             };
-            if (rightTitle) layout.yaxis2 = { title: rightTitle, overlaying: "y", side: "right", separatethousands: true };
-            Plotly.newPlot(element, keys.map(([key, label, axis, divisor], i) => trace(records, key, label, i, axis, divisor)), layout, config);
+            if (rightTitle) layout.yaxis2 = { title: rightTitle, overlaying: "y", side: "right", separatethousands: true, showgrid: false, ...rightAxisOptions };
+            Plotly.newPlot(element, keys.map(([key, label, axis, divisor, percent], i) => lineTrace(records, key, label, i, { axis, divisor, percent })), layout, config);
         };
+        const ratioAxis = { range: [0, 50], dtick: 10, ticksuffix: "%", zeroline: false };
+        const ratioLine = ["credit_ratio", "전체/투자자예탁금", "y2", 1, true];
         draw("market-fund-trend-chart", rows("market_fund_trend"), [["투자자예탁금", "투자자예탁금", "y", 1e6], ["장내파생상품 거래예수금", "장내파생상품 거래예수금", "y", 1e6]], "조원");
-        draw("margin-financing-trend-chart", rows("margin_financing_trend"), [["신용융자 전체", "전체", "y", 1e6], ["신용융자 유가증권", "Kospi", "y", 1e6], ["신용융자 코스닥", "Kosdaq", "y", 1e6]], "조원");
-        draw("stock-lending-trend-chart", rows("stock_lending_trend"), [["잔고주수", "잔고주수", "y", 1], ["잔고금액", "잔고금액", "y2", 1e6]], "Shares", "조원");
+        draw("margin-financing-trend-chart", flowRatio, [["신용융자 전체", "전체", "y", 1e6], ["신용융자 유가증권", "Kospi", "y", 1e6], ["신용융자 코스닥", "Kosdaq", "y", 1e6], ratioLine], "조원", "Credit ratio", ratioAxis);
+        const stockRows = ordered(rows("stock_lending_trend"));
+        const stockAmounts = stockRows.map(row => numeric(row, "잔고금액", 1e6)).filter(value => value !== null);
+        if (stockAmounts.length) {
+            const low = Math.min(...stockAmounts);
+            const high = Math.max(...stockAmounts);
+            const axisMin = Math.floor((low - 20) / 40) * 40 + 20;
+            const axisMax = Math.max(axisMin + 80, Math.ceil((high - 20) / 40) * 40 + 20);
+            draw("stock-lending-trend-chart", stockRows, [["잔고주수", "잔고주수", "y", 1], ["잔고금액", "잔고금액", "y2", 1e6]], "Shares", "조원", { range: [axisMin, axisMax], dtick: 40, tickformat: ".0f" });
+        } else {
+            draw("stock-lending-trend-chart", stockRows, [["잔고주수", "잔고주수", "y", 1], ["잔고금액", "잔고금액", "y2", 1e6]], "Shares", "조원");
+        }
     } catch (error) { updated.textContent = error.message || "Could not load market flows data."; }
 }
 
@@ -341,7 +402,8 @@ async function showFGChart() {
             ? `${generatedValue.year}-${generatedValue.month}-${generatedValue.day} ${generatedValue.hour}:${generatedValue.minute}`
             : "—";
         document.getElementById("fg-generated").textContent = `Generated ${generatedKorea} KST`;
-        const base = { paper_bgcolor: "#fff", plot_bgcolor: "#fff", font: { color: "#252a31", family: "-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" }, margin: { l: 48, r: 20, t: 18, b: 42 }, autosize: true };
+        const narrow = window.matchMedia("(max-width: 720px)").matches;
+        const base = { paper_bgcolor: "#fff", plot_bgcolor: "#fff", font: { color: "#252a31", family: "-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" }, margin: { l: narrow ? 30 : 40, r: narrow ? 5 : 10, t: 18, b: 42 }, autosize: true };
         const config = { responsive: true, displaylogo: false };
         scoreLabel.textContent = `${data.label || "—"} · ${Number(data.score).toFixed(0)} / 100`;
         scoreLabel.style.color = color;
@@ -361,17 +423,17 @@ async function showFGChart() {
         document.getElementById("fg-kospi-rank").textContent = `${data.kospi?.today_rank_60d ?? "—"} / 60`;
         document.getElementById("fg-usdkrw-value").textContent = Number(data.usd_krw).toLocaleString(undefined, { maximumFractionDigits: 2 });
         const components = data.components || [];
-        Plotly.newPlot("fg-components-chart", [{ type: "bar", orientation: "h", x: components.map(item => item.score), y: components.map(item => item.name), marker: { color: "#738096" }, text: components.map(item => String(item.score)), textposition: "auto", hovertemplate: "%{y}<br>Score %{x}/100<extra></extra>" }], { ...base, xaxis: { title: "Score (0–100)", range: [0, 100] }, yaxis: { automargin: true, autorange: "reversed" }, margin: { l: 145, r: 15, t: 18, b: 48 }, height: Math.max(280, components.length * 42) }, config);
+        Plotly.newPlot("fg-components-chart", [{ type: "bar", orientation: "h", x: components.map(item => item.score), y: components.map(item => item.name), marker: { color: "#738096" }, text: components.map(item => String(item.score)), textposition: "auto", hovertemplate: "%{y}<br>Score %{x}/100<extra></extra>" }], { ...base, xaxis: { title: "Score (0–100)", range: [0, 100] }, yaxis: { automargin: true, autorange: "reversed" }, margin: { l: narrow ? 86 : 112, r: narrow ? 5 : 10, t: 18, b: 48 }, height: Math.max(280, components.length * 42) }, config);
         const notes = document.getElementById("fg-component-notes"); notes.replaceChildren();
         components.forEach(item => { const p = document.createElement("p"); p.textContent = `${item.name} (${item.weight}%): ${item.note}`; notes.appendChild(p); });
         const flows = (data.foreign_flow?.recent || []).filter(item => item.date && [item.individual, item.foreign, item.institution].some(value => value !== null && value !== undefined && Number.isFinite(Number(value))));
         Plotly.newPlot("fg-flows-chart", [
             ["individual", "Individuals", "#4775ab"], ["foreign", "Foreign", "#d1664d"], ["institution", "Institutions", "#55946c"],
-        ].map(([key, name, line]) => ({ type: "bar", name, x: flows.map(item => String(item.date).slice(5, 10)), customdata: flows.map(item => item.date), y: flows.map(item => item[key]), marker: { color: line }, hovertemplate: `${name}<br>%{customdata}<br>%{y:,.0f} 100m KRW<extra></extra>` })), { ...base, barmode: "relative", xaxis: { type: "category", categoryorder: "array", categoryarray: flows.map(item => String(item.date).slice(5, 10)), tickangle: 0, automargin: true }, yaxis: { title: "Net purchases (KRW 100 million)", zeroline: true }, legend: { orientation: "h", y: 1.12 }, margin: { l: 68, r: 14, t: 40, b: 40 }, height: 330 }, config);
+        ].map(([key, name, line]) => ({ type: "bar", name, x: flows.map(item => String(item.date).slice(5, 10)), customdata: flows.map(item => item.date), y: flows.map(item => item[key]), marker: { color: line }, hovertemplate: `${name}<br>%{customdata}<br>%{y:,.0f} 100m KRW<extra></extra>` })), { ...base, barmode: "relative", xaxis: { type: "category", categoryorder: "array", categoryarray: flows.map(item => String(item.date).slice(5, 10)), tickangle: 0, automargin: true }, yaxis: { title: "Net purchases (KRW 100 million)", zeroline: true }, legend: { orientation: "h", y: 1.12 }, margin: { l: narrow ? 42 : 52, r: narrow ? 5 : 10, t: 40, b: 40 }, height: 310 }, config);
         const forces = data.three_forces || {};
         Plotly.newPlot("fg-forces-chart", [
             ["individual", "Individuals", "#4775ab"], ["foreign", "Foreign", "#d1664d"], ["institution", "Institutions", "#55946c"],
-        ].map(([key, name, line]) => ({ type: "bar", name, x: ["Latest 5 sessions", "Latest 20 sessions"], y: [forces.recent_5d?.[key], forces.recent_window?.[key]], marker: { color: line }, hovertemplate: `${name}<br>%{x}<br>%{y:,.0f} 100m KRW<extra></extra>` })), { ...base, barmode: "group", yaxis: { title: "Net purchases (KRW 100 million)", zeroline: true }, legend: { orientation: "h", y: 1.12 }, margin: { l: 70, r: 14, t: 40, b: 55 }, height: 330 }, config);
+        ].map(([key, name, line]) => ({ type: "bar", name, x: ["Latest 5 sessions", "Latest 20 sessions"], y: [forces.recent_5d?.[key], forces.recent_window?.[key]], marker: { color: line }, hovertemplate: `${name}<br>%{x}<br>%{y:,.0f} 100m KRW<extra></extra>` })), { ...base, barmode: "group", yaxis: { title: "Net purchases (KRW 100 million)", zeroline: true }, legend: { orientation: "h", y: 1.12 }, margin: { l: narrow ? 42 : 54, r: narrow ? 5 : 10, t: 40, b: 55 }, height: 310 }, config);
         document.getElementById("fg-flow-summary").textContent = `Foreign investor flow latest: ${Number(data.foreign_flow?.latest_net).toLocaleString()} (KRW 100 million); latest 5-session trend: ${Number(data.foreign_flow?.trend_5d).toLocaleString()}.`;
         document.getElementById("fg-method").textContent = `Method: ${data.meta?.methodology || "—"}.`;
     } catch (error) { scoreLabel.textContent = error.message || "Could not load the chart."; }
@@ -1527,6 +1589,17 @@ document.addEventListener("click", event => {
         history.pushState(null, "", "/#classification-map");
         document.getElementById("search").value = "";
         showClassificationMap();
+        return;
+    }
+
+    if (["fg-chart", "rates", "flows"].includes(section)) {
+        event.preventDefault();
+        document.querySelectorAll(".navbar .nav-dropdown[open]").forEach(menu => menu.removeAttribute("open"));
+        history.pushState(null, "", "/#" + section);
+        document.getElementById("search").value = "";
+        if (section === "fg-chart") showFGChart();
+        else if (section === "rates") showRatesPage();
+        else showFlowsPage();
         return;
     }
 

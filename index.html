@@ -12,7 +12,7 @@
 
 
 <main>
-    <section id="fg-chart-page" hidden aria-label="KOSPI Fear and Greed chart">
+    <section id="fg-chart-page" class="market-page" hidden aria-label="KOSPI Fear and Greed chart">
         <header class="fg-header">
             <div><h1>KOSPI Fear &amp; Greed</h1><p>Market sentiment and its underlying signals</p></div>
             <div id="fg-generated" class="fg-updated">Generated —</div>
@@ -32,7 +32,7 @@
         </div>
         <p id="fg-method" class="fg-method"></p>
     </section>
-    <section id="rates-page" hidden aria-label="Interest rates and foreign exchange">
+    <section id="rates-page" class="market-page" hidden aria-label="Interest rates and foreign exchange">
         <header class="fg-header"><div><h1>Rates &amp; FX</h1><p>Government bond yields and Korean won / US dollar</p></div><div id="rates-updated" class="fg-updated">Updated —</div></header>
         <div class="fg-grid">
             <article class="fg-card fg-wide"><h2>Korean government bond yields <small>percent</small></h2><div id="kr-rates-chart" class="fg-chart"></div></article>
@@ -44,11 +44,11 @@
             <article class="fg-card"><h2>KOR/USD Exchange Rate and U.S. Dollar Index (1985 - 2026)</h2><img class="rates-reference-image" src="/market/refs/KOR_USD_exchange.png" alt="KOR/USD exchange rate and U.S. Dollar Index, using left and right axes" tabindex="0" role="button" aria-label="Open KOR/USD Exchange Rate and U.S. Dollar Index plot"></article>
         </div>
     </section>
-    <section id="flows-page" hidden aria-label="Market flows">
+    <section id="flows-page" class="market-page" hidden aria-label="Market flows">
         <header class="fg-header"><div><h1>Market Flows</h1><p>Market funds, margin financing, and stock lending</p></div><div id="flows-updated" class="fg-updated">Updated —</div></header>
         <div class="fg-grid">
             <article class="fg-card fg-wide"><h2>Market Fund Trend (증시자금추이) <small>조원</small></h2><div id="market-fund-trend-chart" class="fg-chart"></div></article>
-            <article class="fg-card fg-wide"><h2>Margin Financing Trends (신용공여 잔고추이) <small>조원</small></h2><div id="margin-financing-trend-chart" class="fg-chart"></div></article>
+            <article class="fg-card fg-wide"><h2>Margin Financing Trends (신용공여 잔고추이) 및 Credit Ratio (신용비율: 전체/예탁금) <small>조원 · %</small></h2><div id="margin-financing-trend-chart" class="fg-chart"></div></article>
             <article class="fg-card fg-wide"><h2>Stock Lending Trends (대차거래추이) <small>left: shares · right: 조원</small></h2><div id="stock-lending-trend-chart" class="fg-chart"></div></article>
         </div>
     </section>

@@ -41,7 +41,7 @@
     fgLink.className = "nav-link nav-dropdown-link";
     fgLink.href = "/#fg-chart";
     fgLink.dataset.section = "fg-chart";
-    fgLink.textContent = "(G) chart";
+    fgLink.textContent = "F(G) chart";
     fgLink.target = "_blank";
     fgLink.rel = "noopener";
     marketItems.appendChild(fgLink);
@@ -91,12 +91,39 @@
     const classificationMapLink = document.createElement("a");
     classificationMapLink.className = "nav-link nav-dropdown-link";
     classificationMapLink.href = "/#classification-map";
+    classificationMapLink.dataset.section = "classification-map";
     classificationMapLink.target = "_blank";
     classificationMapLink.rel = "noopener";
     classificationMapLink.textContent = "Classification";
     infoItems.appendChild(classificationMapLink);
     infoMenu.appendChild(infoItems);
     nav.appendChild(infoMenu);
+
+    // Opening another tab is awkward on small screens. Keep desktop behavior
+    // while letting these links follow normal same-tab navigation on mobile.
+    const marketInfoLinks = [fgLink, ratesLink, flowsLink, ...infoItems.querySelectorAll("a")];
+    const smallScreen = window.matchMedia("(max-width: 720px)");
+    const updateMarketInfoTargets = () => {
+        marketInfoLinks.forEach(link => {
+            if (smallScreen.matches) link.removeAttribute("target");
+            else link.target = "_blank";
+        });
+    };
+    updateMarketInfoTargets();
+    smallScreen.addEventListener("change", updateMarketInfoTargets);
+
+    // Details menus work on touch, where pointerleave never fires. Keep the
+    // two navigation menus mutually exclusive and dismiss them on outside taps.
+    const dropdowns = [marketMenu, infoMenu];
+    dropdowns.forEach(menu => menu.querySelector("summary").addEventListener("click", () => {
+        dropdowns.forEach(other => {
+            if (other !== menu) other.open = false;
+        });
+    }));
+    document.addEventListener("click", event => {
+        if (dropdowns.some(menu => menu.contains(event.target))) return;
+        dropdowns.forEach(menu => { menu.open = false; });
+    });
 
     document.addEventListener("keydown", event => {
         const target = event.target;

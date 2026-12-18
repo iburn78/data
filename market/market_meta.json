@@ -1,26 +1,24 @@
 {
   "rates": {
-    "downloaded_at": "2026-12-17T20:03:14+09:00",
+    "downloaded_at": "2026-12-18T09:56:12+09:00",
     "cache_version": 2,
     "base_period_days": 120,
     "measure_period_days": 20
   },
   "market_flows": {
-    "downloaded_at": "2026-12-17T19:13:46+09:00",
+    "downloaded_at": "2026-12-18T10:07:42+09:00",
     "start_date": "20240101",
-    "end_date": "20261217"
+    "end_date": "20261218"
   },
   "fear_greed": {
-    "score": 14,
+    "score": 17,
     "label": "Extreme Fear",
-    "updated": "2026-12-17 18:34",
+    "updated": "2026-12-18 11:11",
     "kospi": {
-      "level": 5039.69,
-      "change_pct": -1.784,
-      "today_rank_60d": 35,
+      "level": 5153.66,
+      "change_pct": 2.261,
+      "today_rank_60d": 29,
       "recent_30d": [
-        5683.8,
-        5383.8,
         5059.69,
         5018.85,
         5239.13,
@@ -48,16 +46,18 @@
         5351.09,
         5064.32,
         5131.24,
-        5039.69
+        5010.04,
+        5039.69,
+        5153.66
       ]
     },
-    "usd_krw": 1353.45,
+    "usd_krw": 1346.19,
     "components": [
       {
         "name": "Market Momentum",
         "weight": 25,
-        "score": 6,
-        "note": "KOSPI is 22.2% below its 125-day moving average — a weak reading versus the past two years' distribution."
+        "score": 10,
+        "note": "KOSPI is 19.7% below its 125-day moving average — a weak reading versus the past two years' distribution."
       },
       {
         "name": "Volatility",
@@ -68,8 +68,8 @@
       {
         "name": "Safe-Haven Demand",
         "weight": 25,
-        "score": 22,
-        "note": "The won has moved 1.53% against the dollar over 20 sessions — a notable weakening."
+        "score": 28,
+        "note": "The won has moved 1.19% against the dollar over 20 sessions — a notable weakening."
       },
       {
         "name": "Foreign Investor Flow",
@@ -79,16 +79,9 @@
       }
     ],
     "foreign_flow": {
-      "latest_net": -8888,
-      "trend_5d": -78708,
+      "latest_net": -4259,
+      "trend_5d": -77466,
       "recent": [
-        {
-          "date": "2026-12-03",
-          "individual": -22751,
-          "foreign": 6490,
-          "institution": 6896,
-          "net": 6490
-        },
         {
           "date": "2026-12-04",
           "individual": -5069,
@@ -151,36 +144,43 @@
           "foreign": -8888,
           "institution": 2146,
           "net": -8888
+        },
+        {
+          "date": "2026-12-17",
+          "individual": -4455,
+          "foreign": -4259,
+          "institution": 8416,
+          "net": -4259
         }
       ]
     },
     "three_forces": {
       "window_days": 20,
       "recent_5d": {
-        "individual": 28654,
-        "foreign": -78708,
-        "institution": 5087
+        "individual": 29242,
+        "foreign": -77466,
+        "institution": 12495
       },
       "recent_window": {
-        "individual": -73676,
-        "foreign": -75623,
-        "institution": 5039
+        "individual": -77571,
+        "foreign": -75796,
+        "institution": 13335
       }
     },
     "history": {
-      "prev_close": 18,
-      "week": 31,
-      "month": 19,
-      "year": 40
+      "prev_close": 14,
+      "week": 29,
+      "month": 17,
+      "year": 38
     },
     "errors": null,
     "meta": {
       "methodology": "equal-weight 25% × 4; components percentile-ranked over trailing window",
       "flow_window_note": null,
-      "history_size": 3627,
-      "flow_archive_size": 3645,
+      "history_size": 3628,
+      "flow_archive_size": 3646,
       "backfilled_today": 0,
-      "generated_at_utc": "2026-12-16T12:30:38+00:00"
+      "generated_at_utc": "2026-12-17T12:30:22+00:00"
     }
   }
 }
