@@ -977,42 +977,54 @@ function openMvPlotWindow(button) {
     plotWindow.document.head.appendChild(plotlyScript);
 }
 
-function openFhPlotWindow(button) {
+function openKiPlotWindow(button) {
     const type = button.dataset.objectType;
     const plotKey = button.dataset.objectId;
     if (!type || !plotKey) return;
     const plotWindow = window.open(
         "",
-        `fh-plot-${plotKey}`,
+        `ki-plot-${plotKey}`,
         popupWindowFeatures()
     );
     if (!plotWindow) return;
     plotWindow.document.open();
     plotWindow.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>FH plot — ${plotKey}</title>
-        <style>html,body{width:100%;height:100%;margin:0}body{overflow:hidden}#fh-plot{width:100%;height:100%}${plotStatusStyle}</style>
-        </head><body><div id="fh-plot-status" class="plot-status" role="status">Loading FH plot…</div><div id="fh-plot"></div></body></html>`);
+        <title>Key Indicators — ${plotKey}</title>
+        <style>html,body{width:100%;height:100%;margin:0}body{min-height:100%;height:auto;overflow-y:auto}#ki-plot{width:100%;min-height:calc(100vh - 16px)}${plotStatusStyle}</style>
+        </head><body><div id="ki-plot-status" class="plot-status" role="status">Loading Key Indicators…</div><div id="ki-plot"></div></body></html>`);
     plotWindow.document.close();
     const plotlyScript = plotWindow.document.createElement("script");
     plotlyScript.src = new URL("/plotly.min.js", location.origin).href;
     plotlyScript.onload = async () => {
-        const status = plotWindow.document.getElementById("fh-plot-status");
+        const status = plotWindow.document.getElementById("ki-plot-status");
         try {
-            const endpoint = new URL("/api/fh-plot", location.origin);
+            const endpoint = new URL("/api/ki-plot", location.origin);
             endpoint.searchParams.set("type", type);
             endpoint.searchParams.set("key", plotKey);
             const response = await fetch(endpoint);
             const result = await response.json();
-            if (!response.ok) throw new Error(result.error || "Could not load FH plot.");
-            await plotWindow.Plotly.react(plotWindow.document.getElementById("fh-plot"), result.figure.data, result.figure.layout, { responsive: true });
+            if (!response.ok) throw new Error(result.error || "Could not load Key Indicators plot.");
+            const plot = plotWindow.document.getElementById("ki-plot");
+            const isGroup = type === "Component" || type === "ValueChain";
+            const layout = {
+                ...result.figure.layout,
+                width: Math.max(320, plotWindow.innerWidth - 35),
+                height: isGroup ? result.figure.layout.height : Math.max(400, plotWindow.innerHeight - 40),
+                autosize: false,
+            };
+            await plotWindow.Plotly.react(plot, result.figure.data, layout, { responsive: true });
+            plotWindow.onresize = () => plotWindow.Plotly.relayout(plot, {
+                width: Math.max(320, plotWindow.innerWidth - 35),
+                height: isGroup ? result.figure.layout.height : Math.max(400, plotWindow.innerHeight - 40),
+            });
             status.remove();
         } catch (error) {
-            status.textContent = error.message || "Could not load FH plot.";
+            status.textContent = error.message || "Could not load Key Indicators plot.";
         }
     };
     plotlyScript.onerror = () => {
-        plotWindow.document.getElementById("fh-plot-status").textContent = "Could not load Plotly.";
+        plotWindow.document.getElementById("ki-plot-status").textContent = "Could not load Plotly.";
     };
     plotWindow.document.head.appendChild(plotlyScript);
 }
@@ -1172,17 +1184,17 @@ document.addEventListener("DOMContentLoaded", () => {
     document.querySelectorAll(".llm-research-trigger-row").forEach(row => {
         const type = row.dataset.objectType;
         if (!(type === "Profile" || type === "Segment" || type === "Component" || type === "ValueChain")
-            || row.querySelector(".fh-plot-link")) return;
+            || row.querySelector(".ki-plot-link")) return;
         const objectId = row.dataset.objectId || "";
         const code = type === "Component" || type === "ValueChain" ? null
             : (row.querySelector(".mv-plot-link")?.dataset.code
                 || (type === "Segment" ? objectId.match(/^(\d{6})\([A-Za-z]\)$/)?.[1] : objectId));
         if (type !== "Component" && type !== "ValueChain" && !code) return;
         const button = document.createElement("button");
-        button.className = "fh-plot-link";
+        button.className = "ki-plot-link";
         button.type = "button";
-        button.textContent = "FH plot (f)";
-        button.title = "Foreign holding plot (f)";
+        button.textContent = "KI plot (k)";
+        button.title = "Key Indicators plot (k)";
         button.setAttribute("aria-haspopup", "dialog");
         button.dataset.objectType = type;
         button.dataset.objectId = type === "Segment" || type === "Component" || type === "ValueChain"
@@ -1218,7 +1230,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // Keep plot actions in the same sequence on newly rendered and older pages.
     document.querySelectorAll(".llm-research-trigger-row").forEach(row => {
-        [".roma-plot-link", ".cat-plot-link", ".mv-plot-link", ".fh-plot-link"]
+        [".roma-plot-link", ".cat-plot-link", ".mv-plot-link", ".ki-plot-link"]
             .map(selector => row.querySelector(selector))
             .filter(Boolean)
             .forEach(button => row.appendChild(button));
@@ -1254,10 +1266,10 @@ document.addEventListener("DOMContentLoaded", () => {
         button.title = "Market-cap movement plot (m)";
         button.addEventListener("click", () => openMvPlotWindow(button));
     });
-    document.querySelectorAll(".fh-plot-link").forEach(button => {
-        button.textContent = "FH plot (f)";
-        button.title = "Foreign holding plot (f)";
-        button.addEventListener("click", () => openFhPlotWindow(button));
+    document.querySelectorAll(".ki-plot-link").forEach(button => {
+        button.textContent = "KI plot (k)";
+        button.title = "Key Indicators plot (k)";
+        button.addEventListener("click", () => openKiPlotWindow(button));
     });
     document.querySelectorAll(".analysis-popup-link").forEach(button => {
         button.addEventListener("click", () => openAnalysisWindow(button));
@@ -1282,8 +1294,8 @@ document.addEventListener("DOMContentLoaded", () => {
                 ? document.querySelector(".mv-plot-link")
                 : key === "n"
                     ? document.querySelector(".cat-plot-link")
-                    : key === "f"
-                        ? document.querySelector(".fh-plot-link")
+                    : key === "k"
+                        ? document.querySelector(".ki-plot-link")
                         : null;
         if (button) {
             event.preventDefault();
@@ -1293,7 +1305,7 @@ document.addEventListener("DOMContentLoaded", () => {
             }
             else if (key === "r") openRomaPlotWindow(button);
             else if (key === "m") openMvPlotWindow(button);
-            else if (key === "f") openFhPlotWindow(button);
+            else if (key === "k") openKiPlotWindow(button);
             else openCatPlotWindow(button);
         }
     });

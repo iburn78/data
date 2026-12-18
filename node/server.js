@@ -855,18 +855,18 @@ app.get("/api/mv-plot", (req, res) => {
         });
 });
 
-app.get("/api/fh-plot", (req, res) => {
+app.get("/api/ki-plot", (req, res) => {
     const { type, key } = req.query;
     if (!(["Profile", "Segment", "Component", "ValueChain"].includes(type)
         && typeof key === "string" && key.length > 0)) {
         return res.status(400).json({ error: "Provide a supported model type and key." });
     }
-    const input = { action: "fh_plot", type, key };
-    runServerTask(req, input, "FH plot")
+    const input = { action: "ki_plot", type, key };
+    runServerTask(req, input, "Key Indicators plot")
         .then(figure => res.json({ figure }))
         .catch(error => {
-            console.error("Could not create FH plot:", error);
-            res.status(500).json({ error: "Could not create FH plot." });
+            console.error("Could not create Key Indicators plot:", error);
+            res.status(500).json({ error: "Could not create Key Indicators plot." });
         });
 });
 

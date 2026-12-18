@@ -40,7 +40,7 @@
 .analysis-profile-link,
 .cat-plot-link,
 .mv-plot-link,
-.fh-plot-link {
+.ki-plot-link {
     margin-left: 0;
     padding: 5px 10px;
     border: 1px solid #cbd5e1;
@@ -55,7 +55,7 @@
 .analysis-profile-link:hover,
 .cat-plot-link:hover,
 .mv-plot-link:hover,
-.fh-plot-link:hover { background: #f1f5f9; }
+.ki-plot-link:hover { background: #f1f5f9; }
 
 .llm-research-link.llm-research-missing {
     color: #e88b8b;
