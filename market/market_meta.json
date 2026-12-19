@@ -1,25 +1,24 @@
 {
   "rates": {
-    "downloaded_at": "2026-12-18T15:17:23+09:00",
+    "downloaded_at": "2026-12-18T22:30:20+09:00",
     "cache_version": 2,
     "base_period_days": 120,
     "measure_period_days": 20
   },
   "market_flows": {
-    "downloaded_at": "2026-12-18T15:17:26+09:00",
+    "downloaded_at": "2026-12-18T22:30:24+09:00",
     "start_date": "20240101",
     "end_date": "20261218"
   },
   "fear_greed": {
-    "score": 17,
+    "score": 19,
     "label": "Extreme Fear",
-    "updated": "2026-12-18 15:17",
+    "updated": "2026-12-18 22:30",
     "kospi": {
-      "level": 5153.66,
-      "change_pct": 2.261,
-      "today_rank_60d": 29,
+      "level": 5150.48,
+      "change_pct": -0.062,
+      "today_rank_60d": 60,
       "recent_30d": [
-        5059.69,
         5018.85,
         5239.13,
         5375.36,
@@ -48,47 +47,41 @@
         5131.24,
         5010.04,
         5039.69,
-        5153.66
+        5153.66,
+        5150.48
       ]
     },
-    "usd_krw": 1346.19,
+    "usd_krw": 1346.56,
     "components": [
       {
         "name": "Market Momentum",
         "weight": 25,
         "score": 10,
-        "note": "KOSPI is 19.7% below its 125-day moving average — a weak reading versus the past two years' distribution."
+        "note": "KOSPI is 19.4% below its 125-day moving average — a weak reading versus the past two years' distribution."
       },
       {
         "name": "Volatility",
         "weight": 25,
-        "score": 22,
-        "note": "Downside volatility sits at the 78% rank of its two-year history — turbulence is elevated."
+        "score": 27,
+        "note": "Downside volatility sits at the 73% rank of its two-year history — in a normal range."
       },
       {
         "name": "Safe-Haven Demand",
         "weight": 25,
-        "score": 28,
-        "note": "The won has moved 1.19% against the dollar over 20 sessions — a notable weakening."
+        "score": 31,
+        "note": "The won has moved 0.88% against the dollar over 20 sessions — a steady reading."
       },
       {
         "name": "Foreign Investor Flow",
         "weight": 25,
-        "score": 7,
-        "note": "Overseas investors are net sellers on balance — 7% rank on cumulative 20-session net flow."
+        "score": 8,
+        "note": "Overseas investors are net sellers on balance — 8% rank on cumulative 20-session net flow."
       }
     ],
     "foreign_flow": {
-      "latest_net": -4259,
-      "trend_5d": -77466,
+      "latest_net": -2675,
+      "trend_5d": -53542,
       "recent": [
-        {
-          "date": "2026-12-04",
-          "individual": -5069,
-          "foreign": -10103,
-          "institution": 5657,
-          "net": -10103
-        },
         {
           "date": "2026-12-07",
           "individual": 81,
@@ -151,36 +144,43 @@
           "foreign": -4259,
           "institution": 8416,
           "net": -4259
+        },
+        {
+          "date": "2026-12-18",
+          "individual": -2574,
+          "foreign": -2675,
+          "institution": 4440,
+          "net": -2675
         }
       ]
     },
     "three_forces": {
       "window_days": 20,
       "recent_5d": {
-        "individual": 29242,
-        "foreign": -77466,
-        "institution": 12495
+        "individual": 3575,
+        "foreign": -53542,
+        "institution": 22113
       },
       "recent_window": {
-        "individual": -77571,
-        "foreign": -75796,
-        "institution": 13335
+        "individual": -95359,
+        "foreign": -67515,
+        "institution": 27105
       }
     },
     "history": {
-      "prev_close": 14,
-      "week": 29,
-      "month": 17,
+      "prev_close": 17,
+      "week": 24,
+      "month": 16,
       "year": 38
     },
     "errors": null,
     "meta": {
       "methodology": "equal-weight 25% × 4; components percentile-ranked over trailing window",
       "flow_window_note": null,
-      "history_size": 3628,
-      "flow_archive_size": 3646,
+      "history_size": 3629,
+      "flow_archive_size": 3647,
       "backfilled_today": 0,
-      "generated_at_utc": "2026-12-17T12:30:22+00:00"
+      "generated_at_utc": "2026-12-18T12:30:45+00:00"
     }
   }
 }

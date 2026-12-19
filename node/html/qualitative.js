@@ -592,7 +592,7 @@ function analysisUnitLabel(unit) {
     return known.get(Number(unit)) || `KRW / ${Number(unit).toLocaleString()}`;
 }
 
-function renderAnalysisTable(container, title, rows, unitLabel, dateFormat) {
+function renderAnalysisTable(container, title, rows, unitLabel, dateFormat, notes = []) {
     const section = container.ownerDocument.createElement("section");
     section.className = "analysis-section";
     const heading = container.ownerDocument.createElement("h2");
@@ -631,12 +631,19 @@ function renderAnalysisTable(container, title, rows, unitLabel, dateFormat) {
         for (const value of dates) {
             const cell = tr.insertCell();
             const item = values.get(value);
+            const decimals = Math.min(20, Math.max(0, -Number(row.precision || 0)));
             cell.textContent = item == null ? "" : typeof item === "number"
-                ? new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(item)
+                ? new Intl.NumberFormat(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(item)
                 : String(item);
         }
     }
     section.appendChild(table);
+    for (const note of notes) {
+        const paragraph = container.ownerDocument.createElement("p");
+        paragraph.className = "analysis-note";
+        paragraph.textContent = note;
+        section.appendChild(paragraph);
+    }
     container.appendChild(section);
 }
 
@@ -671,18 +678,19 @@ function openAnalysisWindow(button) {
                 ? `Updated ${data.updated}` : "Not updated";
             const tables = popup.document.getElementById("analysis-tables");
             tables.replaceChildren();
-            const financialRows = Object.entries(data.financial_statements || {}).map(([key, points]) => {
+            const analysisRows = series => Object.entries(series || {})
+                .filter(([key]) => data.series_meta?.[key]?.display !== false)
+                .map(([key, points]) => {
                 const metadata = data.series_meta?.[key] || {};
                 const unit = typeof metadata.unit === "number"
                     ? analysisUnitLabel(metadata.unit)
                     : metadata.unit;
-                return { label: metadata.label || key, unit, points };
+                return { label: metadata.label || key, unit, precision: metadata.precision, points };
             });
-            renderAnalysisTable(tables, "Selected financials", financialRows, null, value => value);
-            renderAnalysisTable(tables, "Consensus", [
-                { label: "목표주가", unit: "원", points: data.consensus?.target_price || [] },
-                { label: "투자의견", unit: "점수", points: data.consensus?.investment_opinion || [] },
-            ], null, value => value);
+            const financialNotes = Object.keys(data.financial_statements || {})
+                .map(key => data.series_meta?.[key]?.note).filter(Boolean);
+            renderAnalysisTable(tables, "Selected financials", analysisRows(data.financial_statements), null, value => value, financialNotes);
+            renderAnalysisTable(tables, "Consensus", analysisRows(data.consensus), null, value => value);
             popup.document.getElementById("analysis-error").textContent = data.refresh_error
                 ? `Showing saved data; refresh failed: ${data.refresh_error}` : "";
         } catch (error) {
@@ -1180,15 +1188,20 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    // Add FH buttons to existing Profile, Segment, Component, and ValueChain pages.
+    // Remove legacy plot and analysis actions from Segment pages.
+    document.querySelectorAll('.llm-research-trigger-row[data-object-type="Segment"]').forEach(row => {
+        row.querySelectorAll(".analysis-profile-link, .analysis-popup-link, .roma-plot-link, .mv-plot-link, .ki-plot-link")
+            .forEach(button => button.remove());
+    });
+
+    // Add KI buttons to existing Profile, Component, and ValueChain pages.
     document.querySelectorAll(".llm-research-trigger-row").forEach(row => {
         const type = row.dataset.objectType;
-        if (!(type === "Profile" || type === "Segment" || type === "Component" || type === "ValueChain")
+        if (!(type === "Profile" || type === "Component" || type === "ValueChain")
             || row.querySelector(".ki-plot-link")) return;
         const objectId = row.dataset.objectId || "";
         const code = type === "Component" || type === "ValueChain" ? null
-            : (row.querySelector(".mv-plot-link")?.dataset.code
-                || (type === "Segment" ? objectId.match(/^(\d{6})\([A-Za-z]\)$/)?.[1] : objectId));
+            : (row.querySelector(".mv-plot-link")?.dataset.code || objectId);
         if (type !== "Component" && type !== "ValueChain" && !code) return;
         const button = document.createElement("button");
         button.className = "ki-plot-link";
@@ -1197,7 +1210,7 @@ document.addEventListener("DOMContentLoaded", () => {
         button.title = "Key Indicators plot (k)";
         button.setAttribute("aria-haspopup", "dialog");
         button.dataset.objectType = type;
-        button.dataset.objectId = type === "Segment" || type === "Component" || type === "ValueChain"
+        button.dataset.objectId = type === "Component" || type === "ValueChain"
             ? objectId : code;
         const mvButton = row.querySelector(".mv-plot-link");
         const romaButton = row.querySelector(".roma-plot-link");
@@ -1206,15 +1219,13 @@ document.addEventListener("DOMContentLoaded", () => {
         else row.appendChild(button);
     });
 
-    // Add MV plot buttons to existing Profile/Segment pages generated before
+    // Add MV plot buttons to existing Profile pages generated before
     // the button was added to their HTML markup.
     document.querySelectorAll(".llm-research-trigger-row").forEach(row => {
-        if (!(["Profile", "Segment"].includes(row.dataset.objectType))
+        if (!(row.dataset.objectType === "Profile")
             || row.querySelector(".mv-plot-link")) return;
         const objectId = row.dataset.objectId || "";
-        const code = row.dataset.objectType === "Segment"
-            ? objectId.match(/^(\d{6})\([A-Za-z]\)$/)?.[1]
-            : objectId;
+        const code = objectId;
         if (!code) return;
         const mvButton = document.createElement("button");
         mvButton.className = "mv-plot-link";
